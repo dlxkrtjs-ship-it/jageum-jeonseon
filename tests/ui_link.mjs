@@ -31,9 +31,11 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const text = s => page.textContent(s), rows = () => page.$$eval('tr[data-row]', e => e.length);
   const generals = () => page.$$eval('#rTable [data-f=general]', e => e.map(x => x.value).join(','));
-  const until = (f, a) => page.waitForFunction(f, a, { timeout: 9000 }).then(() => true, () => false);
+  // waitForFunction은 화면의 보안 정책(CSP, eval 금지)에 막혀 기다리지 못하는 버전이 있어 직접 되풀이해 확인한다
+  const until = async (f, a) => { for (const end = Date.now() + 20000; Date.now() < end; await page.waitForTimeout(100)) if (await page.evaluate(f, a)) return true; return false; };
   const msg = t => until(t => document.getElementById('lkMsg').textContent.includes(t), t);
   const settle = () => page.waitForTimeout(1300);   // 저장은 0.8초 모아서 보낸다
+  const stored = async f => { for (const end = Date.now() + 20000; Date.now() < end; await page.waitForTimeout(100)) { const s = saved(); if (s && f(s)) return true; } return false; };   // 저장 파일이 그렇게 될 때까지
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.goto(url);
   await until(() => !document.getElementById('rLink').hidden);
@@ -45,9 +47,9 @@ try {
   await page.fill('#kw_appkey', 'APPKEY1234'); await page.fill('#kw_secretkey', 'S');
   await page.click('#lkSave');
   check(await msg('연결 성공 · 3개 종목'), '「저장하고 연결」 한 번으로 잔고 반영');
-  await page.click('#rAssign'); await settle();
+  await page.click('#rAssign'); await stored(s => s.holdings.length === 3 && s.holdings.every(h => h.general));
   const g0 = await generals();
-  check(await rows() === 3 && saved().holdings.length === 3 && !saved().journal.some(j => j.text === '데모 때 일지'), '실제 계좌 기록만 저장');
+  check(await rows() === 3 && saved().holdings.every(h => h.general) && !saved().journal.some(j => j.text === '데모 때 일지'), '실제 계좌 기록만 저장');
 
   // 데모를 봐도 내 기록은 그대로. 「지금 동기화」만 눌러도 고른 증권사가 저장된다
   await page.selectOption('#lkBroker', 'demo'); await page.click('#lkSync');
@@ -83,30 +85,36 @@ try {
   check((await text('#cnRisk')).includes('68만') && (await text('#cnRisk')).includes('2곳'), '손절선까지 밀릴 때 손실 계산');
 
   // 일지 비우기와 취소
-  await settle(); const before = saved().journal.length;
-  await page.click('#bkReset'); await page.click('#bkReset'); await settle();
-  check(saved().journal.length < before && saved().holdings.length === 3, '일지·추이만 비움');
-  await page.click('#bkUndo'); await settle();
-  check(saved().journal.length >= before, '방금 한 일 취소');
+  await stored(s => s.holdings.some(h => h.stop === 70000)); const before = saved().journal.length;
+  await page.click('#bkReset'); await page.click('#bkReset');
+  check(await stored(s => s.journal.length < before && s.holdings.length === 3), '일지·추이만 비움');
+  await page.click('#bkUndo');
+  check(await stored(s => s.journal.length >= before), '방금 한 일 취소');
 
   // 두 탭: 나중 탭이 앞 탭의 변경을 덮어쓰지 않음
   const tab2 = await browser.newPage(); await tab2.route(/fonts\./, r => r.abort()); await tab2.goto(url); await tab2.waitForTimeout(1500);
-  await page.fill('#rCash', '7777777'); await page.keyboard.press('Tab'); await settle();
-  await tab2.evaluate(() => document.getElementById('rRecord').click()); await tab2.waitForTimeout(1500);
-  check(saved().cash === 7777777 && (await tab2.inputValue('#rCash')).replace(/,/g, '') === '7777777', '오래된 탭이 새 기록을 덮어쓰지 않고 받아 옴');
-  await tab2.close();
+  const cash = async p => (await p.inputValue('#rCash')).replace(/,/g, ''), goal = '#rTable tr[data-row]:first-child [data-f=goal]';
+  const t0 = saved().updatedAt; await tab2.click('#lkSync'); await stored(s => s.updatedAt > t0);                                   // 탭 2가 저장 → 탭 1은 오래된 상태
+  await page.fill('#rCash', '7777777'); await page.keyboard.press('Tab');                           // 오래된 탭 1에서 예수금 수정
+  check(await stored(s => s.cash === 7777777), '다른 탭이 먼저 저장했어도 이 탭에서 고친 값이 남음');
+  await tab2.fill(goal, '99000'); await tab2.keyboard.press('Tab');                           // 오래된 탭 2에서 목표가 수정
+  check(await stored(s => s.cash === 7777777 && s.holdings.some(h => h.goal === 99000)) && await cash(tab2) === '7777777', '두 탭에서 고친 것이 모두 남음');
+  const texts = saved().journal.map(j => j.text); check(saved().holdings.length === 3 && texts.length < 20, '합쳐도 종목·일지가 불어나지 않음 (일지 ' + texts.length + '건)');
+  await tab2.close();                                                                             // 탭 1은 목표가를 아직 모르는 상태로 끊김
 
   // 실행기를 껐다 켜면 새 토큰이어도 같은 탭이 이어짐. 끊긴 동안의 변경도 저장
   await down(srv);
   await page.fill('#rCash', '8888888'); await page.keyboard.press('Tab');
-  check(await page.waitForSelector('#lkDown:not([hidden])', { timeout: 15000 }).then(() => true, () => false), '끊기면 알림');
+  check(await page.waitForSelector('#lkDown:not([hidden])', { timeout: 30000 }).then(() => true, () => false), '끊기면 알림');
   let u2;[srv, u2] = await up();
   check(new URL(u2).port === new URL(url).port, '다시 켜도 같은 주소');
-  check(await page.waitForSelector('#lkDown', { state: 'hidden', timeout: 9000 }).then(() => true, () => false), '같은 탭이 저절로 다시 연결');
-  await settle();
-  check(saved().cash === 8888888, '끊긴 동안 고친 값도 저장');
-  await page.reload(); await page.waitForTimeout(1500);
-  check(await page.isVisible('#rLink') && await rows() === 3, '새로고침해도 연결 유지');
+  check(await page.waitForSelector('#lkDown', { state: 'hidden', timeout: 20000 }).then(() => true, () => false), '같은 탭이 저절로 다시 연결');
+  check(await stored(s => s.cash === 8888888 && s.holdings.some(h => h.goal === 99000)), '끊긴 동안 고친 값도 저장, 다른 탭의 변경도 유지');
+  // 고치자마자(0.8초 안에) 새로고침해도 저장
+  await page.fill('#rCash', '6666666'); await page.keyboard.press('Tab');
+  await page.reload();
+  check(await stored(s => s.cash === 6666666), '고치자마자 새로고침해도 저장');
+  check(await until(() => !document.getElementById('rLink').hidden && document.querySelectorAll('tr[data-row]').length === 3), '새로고침해도 연결 유지');
   check(errors.length === 0, '페이지 오류 없음' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
   await browser.close(); srv.kill(); mock.kill();

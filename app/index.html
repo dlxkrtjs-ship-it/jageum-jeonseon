@@ -2463,7 +2463,7 @@ function bind(){
     try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.holdings)||!d.holdings.every(h=>h&&typeof h.name==='string'&&isFinite(h.qty)&&isFinite(h.avg)&&isFinite(h.price)))throw new Error('형식');
       const B=$('bkMsg');if(!B.dataset.armed||B.dataset.armed!==f.name){B.dataset.armed=f.name;B.textContent=`「${f.name}」의 ${d.holdings.length}개 종목·일지 ${(d.journal||[]).length}건으로 지금 기록을 바꿉니다. 같은 파일을 한 번 더 고르면 적용합니다.`;return}
       delete B.dataset.armed;swapRecord({...d,holdings:d.holdings.map(h=>({...h,id:h.id||uid_()}))});B.textContent='출정 기록을 불러왔습니다'}catch(err){$('bkMsg').textContent='불러오지 못했습니다. 이 앱에서 내보낸 JSON 파일인지 확인하세요.'}});
-  $('bkUndo').onclick=()=>{if(!undoR)return;R=undoR;undoR=null;realR=null;selId=null;$('bkUndo').hidden=true;persist();render(true);$('bkMsg').textContent='방금 한 일을 취소했습니다'};
+  $('bkUndo').onclick=()=>{if(!undoR)return;R=undoR;undoR=null;realR=null;selId=null;$('bkUndo').hidden=true;LK.force=true;persist();render(true);$('bkMsg').textContent='방금 한 일을 취소했습니다'};
   const arm=(btn,ask,go)=>{const txt=btn.textContent;btn.onclick=()=>{if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent=ask;setTimeout(()=>{delete btn.dataset.armed;btn.textContent=txt},4000);return}delete btn.dataset.armed;btn.textContent=txt;go()}};
   arm($('bkReset'),'일지·추이를 비울까요? 한 번 더 누르세요',()=>{if(R.example){$('bkMsg').textContent='예시·데모에는 비울 기록이 없습니다';return}
     swapRecord({cash:R.cash,holdings:R.holdings.map(({rh,...h})=>h),retired:R.retired});$('bkMsg').textContent='일지와 추이를 비웠습니다. 종목과 장수·목표 설정은 그대로입니다'});
@@ -2481,11 +2481,11 @@ function bind(){
 }
 let persistWarned=false;
 let undoR=null;
-function swapRecord(d){undoR=R.example?(realR||null):R;realR=null;R=toR(JSON.parse(JSON.stringify(d)));selId=null;$('bkUndo').hidden=!undoR;persist();render(true)}
+function swapRecord(d){undoR=R.example?(realR||null):R;realR=null;R=toR(JSON.parse(JSON.stringify(d)));selId=null;$('bkUndo').hidden=!undoR;LK.force=true;persist();render(true)}
 function loadLocal(){try{const v=localStorage.getItem('wr-real');if(!v)return null;const d=JSON.parse(v);if(isDemoRec(d))return null;const r=toR(d);r.at=d.updatedAt||0;return r}catch(e){return null}}
 
 /* ---- 계좌 연결 (로컬 실행기와 함께 쓸 때만) ---- */
-const LK={token:null,timer:null,cfg:null,ver:'',base:0,dirty:null,saving:false,miss:0};
+const LK={token:null,timer:null,cfg:null,ver:'',base:0,baseRec:'{}',dirty:null,force:false,saving:false,miss:0};
 async function reToken(){   // 실행기를 다시 켜면 접속 토큰이 바뀐다. 같은 주소로 연 화면은 새 토큰을 받아 이어 쓴다
   if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;
   try{const r=await fetch('/api/bootstrap');if(!r.ok)return false;LK.token=(await r.json()).token;try{sessionStorage.setItem('wr-t',LK.token)}catch(e){}return !!LK.token}catch(e){return false}}
@@ -2494,15 +2494,35 @@ async function lkApi(path,opt={},again){
   catch(e){throw Object.assign(new Error('실행기에 닿지 않습니다. 실행기(검은 창)가 켜져 있는지 확인하세요.'),{offline:true})}
   if(r.status===401&&!again&&await reToken())return lkApi(path,opt,true);
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status,body:j});return j}
-/* 기록 저장: 한 번에 하나씩 보내고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 그 기록을 받아 온다 */
+/* 두 탭의 기록 합치기: 마지막으로 맞춰 둔 기록(base)에서 이 탭이 바꾼 것만 다른 탭의 기록(theirs) 위에 얹는다 */
+function merge3(base,mine,theirs){
+  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),L=x=>x||[],by=l=>new Map(L(l).map(h=>[h.id,h])),B=by(base.holdings),M=by(mine.holdings),out={...theirs};
+  if(mine.cash!==base.cash)out.cash=mine.cash;
+  out.holdings=L(theirs.holdings).filter(h=>M.has(h.id)||!B.has(h.id)).map(h=>{const b=B.get(h.id),m=M.get(h.id);if(!b||!m)return h;
+    const r={...h};for(const k of new Set([...Object.keys(b),...Object.keys(m)]))if(k!=='rh'&&!eq(b[k],m[k]))r[k]=m[k];return r});
+  for(const h of L(mine.holdings))if(!B.has(h.id)&&!out.holdings.some(x=>x.id===h.id||hKey(x)===hKey(h)))out.holdings.push(h);
+  const T=L(theirs.journal),old=new Set(L(base.journal).map(j=>j.ts+j.text)),add=L(mine.journal).filter(j=>!old.has(j.ts+j.text)&&!T.some(t=>t.text===j.text&&Math.abs(t.ts-j.ts)<6e5));   // 두 탭이 같은 일을 따로 적은 것은 한 번만
+  if(add.length)out.journal=[...T,...add].sort((a,b)=>a.ts-b.ts).slice(-200);
+  const days=new Set(L(theirs.history).map(p=>p.d)),more=L(mine.history).filter(p=>!days.has(p.d));if(more.length)out.history=[...L(theirs.history),...more].sort((a,b)=>a.d<b.d?-1:1);
+  const ids=new Set(out.holdings.map(h=>h.id));out.lastStates=Object.fromEntries(Object.entries({...mine.lastStates,...theirs.lastStates}).filter(([id])=>ids.has(id)));
+  return out;
+}
+/* 기록 저장: 한 번에 하나씩 보내고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 합친다 */
 async function saveRemote(){
-  if(!LK.token||!LK.dirty||LK.saving)return;const data=LK.dirty;LK.saving=true;
-  try{await lkApi('/api/state',{method:'POST',body:JSON.stringify({state:data,base:LK.base})});LK.base=data.updatedAt;if(LK.dirty===data)LK.dirty=null}
-  catch(e){if(e.status===409&&e.body&&e.body.state){LK.dirty=null;adopt(e.body.state);toast('다른 탭에서 바뀐 기록을 불러왔습니다')}else{LK.saving=false;return}}
+  if(!LK.token||!LK.dirty||LK.saving)return;const data=LK.dirty,rec=JSON.stringify(data),force=LK.force;LK.saving=true;
+  try{await lkApi('/api/state',{method:'POST',body:`{"state":${rec}${force?'':`,"base":${LK.base}`}}`});LK.base=data.updatedAt;LK.baseRec=rec;if(LK.dirty===data){LK.dirty=null;LK.force=false}}
+  catch(e){if(e.status===409&&e.body&&e.body.state){
+      const theirs=e.body.state,flat=x=>JSON.stringify({...x,updatedAt:0,lastStates:0}),m=isDemoRec(theirs)?LK.dirty:merge3(JSON.parse(LK.baseRec),LK.dirty,theirs);
+      LK.dirty=null;adopt(theirs);
+      if(flat(m)!==flat(theirs)){m.updatedAt=Math.max(Date.now(),LK.base+1);LK.dirty=m;show(m)}
+      toast('다른 탭에서 바뀐 기록과 합쳤습니다')}
+    else{LK.saving=false;return}}
   LK.saving=false;if(LK.dirty)saveRemote();
 }
 function adopt(sv){
-  LK.base=sv.updatedAt||0;if(isDemoRec(sv)||!Array.isArray(sv.holdings))return;
+  LK.base=sv.updatedAt||0;LK.baseRec=JSON.stringify(sv);if(isDemoRec(sv)||!Array.isArray(sv.holdings))return;show(sv);
+}
+function show(sv){
   if(R.demo)realR=toR(sv);else{R=toR(sv);if(!R.holdings.some(h=>h.id===selId))selId=null}
   try{localStorage.setItem('wr-real',JSON.stringify(sv))}catch(e){}render(true);
 }
@@ -2568,9 +2588,10 @@ async function initLink(){
   if(!t){showGet();return}LK.token=t;let st;try{st=await lkApi('/api/status')}catch(e){showGet();return}
   $('rLink').hidden=false;lkFill(st.config);
   LK.ver=st.version;LK.hb=setInterval(beat,5000);$('lkState').textContent=`실행기 v${st.version} · 동기화 전`;
+  addEventListener('pagehide',()=>{if(LK.token&&LK.dirty&&!LK.saving)fetch('/api/state',{method:'POST',keepalive:true,headers:{'X-Warroom-Token':LK.token,'Content-Type':'application/json'},body:JSON.stringify({state:LK.dirty,...(LK.force?{}:{base:LK.base})})}).catch(()=>{})});   // 고치자마자 탭을 닫아도 저장
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat().then(pullState)});
   try{const sv=(await lkApi('/api/state')).state,at=R.example?0:R.at||0;
-    if(sv&&at>(sv.updatedAt||0)){LK.base=sv.updatedAt||0;LK.dirty={...dump(R),updatedAt:at};saveRemote()}   // 끄기 직전에 저장하지 못한 변경
+    if(sv&&at>(sv.updatedAt||0)){LK.base=sv.updatedAt||0;LK.baseRec=JSON.stringify(sv);LK.dirty={...dump(R),updatedAt:at};saveRemote()}   // 끄기 직전에 저장하지 못한 변경
     else if(sv)adopt(sv);else if(at)persist()}catch(e){}
   lkApi('/api/backups').then(r=>{const L=r.backups||[];$('bkAuto').hidden=!L.length;$('bkDay').innerHTML=L.map(b=>`<option value="${esc(b.day)}">${esc(b.day)} 자동 백업 · ${b.holdings}종목 · 일지 ${b.journal}건</option>`).join('')}).catch(()=>{});
   $('rStoreNote').innerHTML='출정 기록은 <b>이 PC의 실행기 폴더(홈 폴더의 .jageum-jeonseon)</b>에 저장됩니다. 증권사 비밀번호는 이 앱에 넣지 마세요.';
