@@ -10,8 +10,13 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def body(self):
         n = int(self.headers.get("Content-Length") or 0); return self.rfile.read(n).decode()
+    down = set()   # 시험에서 일부러 고장 내는 곳: "kiwoom", "toss-ip"
     def do_POST(self):
         b = self.body()
+        if "kiwoom" in H.down and ("appkey" in b or self.path == "/api/dostk/acnt"):
+            return self.j(400, {"return_code": 3, "return_msg": "점검 중"})
+        if "toss-ip" in H.down and self.path == "/oauth2/token" and "appkey" not in b:
+            return self.j(403, {})
         if self.path == "/oauth2/token" and "appkey" in b:   # 키움
             d = json.loads(b); assert d["grant_type"] == "client_credentials" and d["secretkey"]
             return self.j(200, {"return_code": 0, "return_msg": "정상", "token": "KWTOKEN", "expires_dt": "20991231235959", "token_type": "bearer"})
@@ -45,7 +50,7 @@ class H(BaseHTTPRequestHandler):
             if H.hits["accounts"] == 1:                           # 첫 호출은 호출 한도 초과
                 return self.j(429, {"error": {"message": "rate limited"}}, {"Retry-After": "0"})
         if u.path == "/api/v1/accounts":
-            return self.j(200, {"result": [{"accountNo": "123-45", "accountSeq": 7, "accountType": "GENERAL"}]})
+            return self.j(200, {"result": [{"accountNo": "123-45", "accountSeq": 3, "accountType": "PENSION_SAVINGS"}, {"accountNo": "987-6543", "accountSeq": 7, "accountType": "BROKERAGE"}]})
         if u.path == "/api/v1/holdings":
             assert self.headers["X-Tossinvest-Account"] == "7"
             return self.j(200, {"result": {"totalPurchaseAmount": [], "items": [

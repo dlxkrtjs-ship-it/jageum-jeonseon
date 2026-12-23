@@ -35,11 +35,13 @@ if [ "$OS" = "Darwin" ]; then
   ditto -x -k "$TMP/$ASSET" "$TMP/x"
   BIN="$(find "$TMP/x" -type f -name jageum-jeonseon | head -n 1)"
   [ -n "$BIN" ] || { echo "압축 파일에서 실행 파일을 찾지 못했습니다."; exit 1; }
-  cp "$BIN" "$DIR/jageum-jeonseon"
 else
-  cp "$TMP/$ASSET" "$DIR/jageum-jeonseon"
+  BIN="$TMP/$ASSET"
 fi
-chmod +x "$DIR/jageum-jeonseon"
+# 앱이 켜져 있는 동안에도 안전하게 바꾸도록, 옆에 복사한 뒤 이름을 바꿔 끼웁니다.
+cp "$BIN" "$DIR/jageum-jeonseon.new"
+chmod +x "$DIR/jageum-jeonseon.new"
+mv -f "$DIR/jageum-jeonseon.new" "$DIR/jageum-jeonseon"
 xattr -dr com.apple.quarantine "$DIR" 2>/dev/null || true
 
 if [ "$OS" = "Darwin" ]; then
@@ -57,5 +59,5 @@ else
 fi
 
 if [ "${JJ_NO_RUN:-}" = "1" ]; then exit 0; fi
-echo "지금 실행합니다. 브라우저가 열리면 오른쪽 「계좌 연결」에서 시작하세요. 이 창을 닫으면 꺼집니다."
+echo "지금 실행합니다. 브라우저가 열리면 위쪽 「계좌 연결」에서 시작하세요. 이 창을 닫으면 꺼집니다."
 exec "$DIR/jageum-jeonseon"

@@ -33,5 +33,21 @@ assert ss["qty"] == 85 and ss["avg"] == round((72000 * 80 + 70000 * 5) / 85, 2),
 assert m["cash"] == 5200000 + 3000000 and m["broker"] == "all" and not m["errors"], m
 assert len(m["holdings"]) == 4, [h["code"] for h in m["holdings"]]
 acc = warroom.toss_accounts({"client_id": "CID12345", "client_secret": "S"})
-assert acc == [{"seq": 7, "tail": "2345", "type": "종합"}], acc
-print("ok: 키움", len(k["holdings"]), "종목 / 토스", len(t["holdings"]), "종목 / 토큰 폐기·호출 한도 재시도 / 여러 증권사 합치기 / 토스 계좌 목록")
+assert acc == [{"seq": 3, "tail": "2345", "type": "연금저축"}, {"seq": 7, "tail": "6543", "type": "종합매매"}], acc
+# 한 증권사가 실패하면 그곳은 직전 잔고로 채운다 (빼고 합치면 다 판 것처럼 보인다)
+mock_brokers.H.down.add("kiwoom")
+m2 = warroom.fetch_balance()
+assert sorted((h["code"], h["qty"]) for h in m2["holdings"]) == sorted((h["code"], h["qty"]) for h in m["holdings"]), m2
+assert m2["cash"] == m["cash"] and not m2["incomplete"] and "직전 잔고" in m2["errors"][0], m2
+warroom._set_last_balance("kiwoom", None)          # 채울 잔고가 없으면 불완전하다고 알린다
+m3 = warroom.fetch_balance()
+assert m3["incomplete"] and len(m3["holdings"]) == 2, m3
+mock_brokers.H.down.clear()
+# 허용 IP를 등록하지 않으면 어디에 등록하는지 알려 준다
+warroom.drop_tokens("toss:"); mock_brokers.H.down.add("toss-ip")
+try:
+    warroom.fetch_balance("toss"); raise SystemExit("403이어야 함")
+except warroom.BrokerError as e:
+    assert "허용 IP" in str(e), e
+mock_brokers.H.down.clear()
+print("ok: 키움", len(k["holdings"]), "종목 / 토스", len(t["holdings"]), "종목 / 토큰 폐기·호출 한도 재시도 / 여러 증권사 합치기 / 일부 실패 시 직전 잔고 / 허용 IP 안내 / 토스 계좌 목록")

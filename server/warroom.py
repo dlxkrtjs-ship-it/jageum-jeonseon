@@ -13,7 +13,7 @@ import argparse, json, os, random, re, secrets, socket, ssl, sys, threading, tim
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "0.6.1"
+VERSION = "0.7.0"
 REPO = "dlxkrtjs-ship-it/jageum-jeonseon"
 APP_NAME = "자금전선 작전상황실"
 CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".jageum-jeonseon")
@@ -21,7 +21,11 @@ CONFIG_FILE = os.path.join(CONFIG_DIR, "config.json")
 TOKEN_FILE = os.path.join(CONFIG_DIR, "tokens.json")
 STATE_FILE = os.path.join(CONFIG_DIR, "state.json")
 SESSION_FILE = os.path.join(CONFIG_DIR, "session.json")
-LOCK = threading.Lock()
+LAST_FILE = os.path.join(CONFIG_DIR, "last_balance.json")  # 증권사별로 마지막에 성공한 잔고
+BACKUP_DIR = os.path.join(CONFIG_DIR, "backups")
+BACKUP_KEEP = 14
+LOCK = threading.Lock()        # 증권사 호출
+FILE_LOCK = threading.RLock()  # 이 PC의 파일 읽고 쓰기
 
 
 def _ssl_context():
@@ -45,19 +49,21 @@ def app_dir():
 
 # ---------------------------------------------------------------- 설정 저장
 def _write_private(path, data):
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    try:
-        os.chmod(CONFIG_DIR, 0o700)
-    except OSError:
-        pass
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, path)
+    with FILE_LOCK:
+        for d in {CONFIG_DIR, os.path.dirname(path)}:
+            os.makedirs(d, exist_ok=True)
+            try:
+                os.chmod(d, 0o700)
+            except OSError:
+                pass
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
 
 
 def _read(path):
@@ -66,6 +72,46 @@ def _read(path):
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+# ---------------------------------------------------------------- 출정 기록 저장·자동 백업
+def _backup_days():
+    try:
+        return sorted((m.group(1) for m in (re.fullmatch(r"state-(\d{4}-\d{2}-\d{2})\.json", f) for f in os.listdir(BACKUP_DIR)) if m), reverse=True)
+    except OSError:
+        return []
+
+
+def _backup_path(day):
+    return os.path.join(BACKUP_DIR, f"state-{day}.json")
+
+
+def save_state(state, base=None):
+    """출정 기록을 저장한다. 그날 처음 저장할 때 직전 기록을 백업해 두고 최근 14일치를 남긴다.
+    base: 화면이 마지막으로 읽거나 저장한 기록의 updatedAt. 그 사이 다른 탭이 저장했으면 덮어쓰지 않고 (False, 저장된 기록)을 돌려준다."""
+    with FILE_LOCK:
+        old = _read(STATE_FILE)
+        if base is not None and old and num(old.get("updatedAt")) > num(base):
+            return False, old
+        day = datetime.now().strftime("%Y-%m-%d")
+        if old.get("holdings") and not os.path.exists(_backup_path(day)):
+            _write_private(_backup_path(day), old)
+            for d in _backup_days()[BACKUP_KEEP:]:
+                try:
+                    os.remove(_backup_path(d))
+                except OSError:
+                    pass
+        _write_private(STATE_FILE, state)
+        return True, state
+
+
+def list_backups():
+    out = []
+    for d in _backup_days():
+        b = _read(_backup_path(d))
+        if isinstance(b.get("holdings"), list):
+            out.append({"day": d, "holdings": len(b["holdings"]), "journal": len(b.get("journal") or [])})
+    return out
 
 
 def load_config():
@@ -138,7 +184,8 @@ def http_json(method, url, headers=None, body=None, form=False, want_headers=Fal
         if e.code == 401:
             raise TokenExpired(msg, 401)
         if e.code == 403:
-            msg += " — 증권사에 등록한 허용 IP와 지금 PC의 IP가 같은지 확인하세요."
+            where = "토스증권 PC 웹(WTS) 설정 → Open API → 허용 IP 관리" if url.startswith(TOSS) else "증권사 Open API 설정의 허용 IP"
+            msg += f" — 이 PC의 IP가 등록되지 않은 것 같습니다. 「내 공인 IP 확인」에 나온 주소를 {where}에 등록하세요."
         if e.code == 429:
             msg = "증권사 호출 한도를 넘었습니다. 자동 동기화 간격을 늘려 주세요."
         raise BrokerError(msg, e.code)
@@ -246,7 +293,7 @@ def toss_token(c):
     return token
 
 
-TOSS_ACCT_TYPES = {"GENERAL": "종합", "ISA": "ISA", "PENSION": "연금", "IRP": "IRP"}
+TOSS_ACCT_TYPES = {"BROKERAGE": "종합매매", "OVERSEAS_DERIVATIVES": "해외파생", "PENSION_SAVINGS": "연금저축", "RESHORING_INVESTMENT": "RIA"}
 
 
 def toss_accounts(c):
@@ -268,7 +315,7 @@ def toss_balance(c):
         accts = http_json("GET", TOSS + "/api/v1/accounts", headers=auth).get("result") or []
         if not accts:
             raise BrokerError("토스증권 계좌를 찾지 못했습니다.")
-        seq = str(accts[0].get("accountSeq"))
+        seq = str(next((a for a in accts if a.get("accountType") == "BROKERAGE"), accts[0]).get("accountSeq"))
     hdr = dict(auth, **{"X-Tossinvest-Account": seq})
     res = http_json("GET", TOSS + "/api/v1/holdings", headers=hdr).get("result") or {}
     usd = None
@@ -360,20 +407,46 @@ def merge_balances(parts):
     return {"cash": cash, "holdings": list(merged.values())}
 
 
+def last_balance(b):
+    p = _read(LAST_FILE).get(b)
+    return p if isinstance(p, dict) and isinstance(p.get("holdings"), list) else None
+
+
+def _set_last_balance(b, out):
+    with FILE_LOCK:
+        d = _read(LAST_FILE)
+        if out is None:
+            if b not in d:
+                return
+            d.pop(b)
+        else:
+            d[b] = out
+        _write_private(LAST_FILE, d)
+
+
 def fetch_all(cfg):
+    """키를 저장한 증권사를 모두 불러와 합친다. 한 곳이 실패하면 그곳은 마지막에 성공한 잔고로 채운다
+    (빼고 합치면 그 증권사 종목을 모두 판 것처럼 보이기 때문). 채울 잔고가 없으면 incomplete=True."""
     ready = [b for b in ("kiwoom", "toss", "kis") if broker_ready(b, cfg.get(b, {}))]
     if not ready:
         raise BrokerError("합칠 증권사가 없습니다. 증권사별로 키를 먼저 저장하세요.")
-    parts, errors = [], []
+    parts, errors, fresh, incomplete = [], [], 0, False
     for b in ready:
         try:
             parts.append(fetch_balance(b))
+            fresh += 1
         except BrokerError as e:
-            errors.append(f"{BROKER_NAMES[b]}: {e}")
-    if not parts:
+            old = last_balance(b)
+            if old:
+                parts.append(old)
+                errors.append(f"{BROKER_NAMES[b]}: {e} (직전 잔고로 표시)")
+            else:
+                incomplete = True
+                errors.append(f"{BROKER_NAMES[b]}: {e}")
+    if not fresh:
         raise BrokerError(" / ".join(errors))
     out = merge_balances(parts)
-    out.update(source=" + ".join(p["source"] for p in parts), broker="all", errors=errors,
+    out.update(source=" + ".join(p["source"] for p in parts), broker="all", errors=errors, incomplete=incomplete,
                asOf=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     return out
 
@@ -405,6 +478,8 @@ def fetch_balance(broker=None):
                 raise BrokerError(f"인증이 거부되었습니다({e}). 키가 맞는지, 다른 곳에서 같은 키로 토큰을 새로 받지 않았는지 확인하세요.", 401)
     out["broker"] = b
     out["asOf"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if b != "demo":
+        _set_last_balance(b, out)
     return out
 
 
@@ -465,6 +540,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"app": APP_NAME, "version": VERSION, "config": public_config(load_config())})
             if path == "/api/state":
                 return self._send(200, {"state": _read(STATE_FILE) or None})
+            if path == "/api/backups":
+                return self._send(200, {"backups": list_backups()})
+            m = re.fullmatch(r"/api/backups/(\d{4}-\d{2}-\d{2})", path)
+            if m:
+                b = _read(_backup_path(m.group(1)))
+                return self._send(200, {"state": b}) if b else self._send(404, {"error": "그 날짜의 백업이 없습니다."})
             if path == "/api/accounts":
                 c = load_config().get("toss", {})
                 if not broker_ready("toss", c):
@@ -525,6 +606,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(src, dict):
                     continue
                 dst = cfg.setdefault(name, {})
+                before = dict(dst)
                 for k in fields:
                     if k not in src:
                         continue
@@ -532,15 +614,22 @@ class Handler(BaseHTTPRequestHandler):
                     if k in SECRET_FIELDS and (v is None or v == ""):
                         continue  # 비워 두면 기존 비밀값 유지
                     dst[k] = v.strip() if isinstance(v, str) else v
+                if dst != before:
+                    _set_last_balance(name, None)  # 계좌가 바뀌었을 수 있으니 옛 잔고를 섞지 않는다
+                    if any(dst.get(k) != before.get(k) for k in fields if k not in ("account_seq", "account")):
+                        drop_tokens(name + ":")  # 키를 고쳤으면 새 키로 토큰부터 다시 받아 확인한다
             if body.get("forget"):
                 cfg.pop(body["forget"], None)
+                _set_last_balance(body["forget"], None)
                 _write_private(TOKEN_FILE, {k: v for k, v in _read(TOKEN_FILE).items() if not k.startswith(body["forget"] + ":")})
             save_config(cfg)
             return self._send(200, {"ok": True, "config": public_config(cfg)})
         if path == "/api/state":
             if not isinstance(body.get("state"), dict):
                 return self._send(400, {"error": "잘못된 상태"})
-            _write_private(STATE_FILE, body["state"])
+            ok, cur = save_state(body["state"], body.get("base"))
+            if not ok:
+                return self._send(409, {"error": "다른 탭에서 기록이 바뀌었습니다.", "state": cur})
             return self._send(200, {"ok": True})
         if path == "/api/shutdown":
             self._send(200, {"ok": True})
@@ -578,25 +667,57 @@ def check_update(enabled):
             "newer": bool(_UPDATE.get("latest")) and _ver(_UPDATE["latest"]) > _ver(VERSION)}
 
 
+def _local(port, token, path, body=None, timeout=1.5):
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body, method="POST" if body is not None else "GET",
+                                 headers={"X-Warroom-Token": token, "Content-Type": "application/json"})
+    with op.open(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
 def running_instance():
-    """이미 켜져 있는 실행기가 있으면 그 주소를 돌려준다(같은 기록 파일을 두 서버가 동시에 쓰지 않도록)."""
+    """이미 켜져 있는 실행기의 {port, token, version, url}. 없으면 None (같은 기록 파일을 두 서버가 동시에 쓰지 않도록)."""
     s = _read(SESSION_FILE)
     if not s.get("port") or not s.get("token"):
         return None
     try:
-        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        req = urllib.request.Request(f"http://127.0.0.1:{s['port']}/api/ping", headers={"X-Warroom-Token": s["token"]})
-        with op.open(req, timeout=1.5) as r:
-            if json.loads(r.read().decode()).get("app") == "jageum-jeonseon":
-                return f"http://127.0.0.1:{s['port']}/?t={s['token']}"
+        p = _local(s["port"], s["token"], "/api/ping")
+        if p.get("app") == "jageum-jeonseon":
+            return {"port": s["port"], "token": s["token"], "version": str(p.get("version", "")), "url": f"http://127.0.0.1:{s['port']}/?t={s['token']}"}
     except Exception:
         pass
     return None
 
 
+def _listening(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def replace_older(old):
+    """켜져 있는 실행기가 이 버전보다 오래됐으면 끄고 자리를 넘겨받는다. 넘겨받았으면 True."""
+    if not old["version"] or _ver(old["version"]) >= _ver(VERSION):
+        return False
+    try:
+        _local(old["port"], old["token"], "/api/shutdown", body=b"{}", timeout=3)
+    except Exception:
+        return False
+    for _ in range(50):
+        if not _listening(old["port"]):
+            time.sleep(0.3)  # 옛 실행기가 세션 파일을 정리할 틈
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def free_port(preferred):
     for p in [preferred] + list(range(preferred + 1, preferred + 30)):
+        if _listening(p):
+            continue
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if os.name == "posix":  # 방금 끈 실행기의 포트를 바로 다시 쓴다(주소가 바뀌면 열려 있던 탭이 끊긴다)
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind(("127.0.0.1", p))
                 return p
@@ -671,11 +792,14 @@ def main():
     if a.self_test:
         return self_test()
     existing = running_instance()
+    if existing and replace_older(existing):
+        print(f"켜져 있던 이전 버전(v{existing['version']})을 끄고 v{VERSION}(으)로 바꿉니다.", flush=True)
+        existing = None
     if existing:
         print(f"{APP_NAME}이(가) 이미 실행 중입니다. 열려 있는 실행기로 연결합니다.", flush=True)
-        print(f"브라우저에서 열기: {existing}", flush=True)
+        print(f"브라우저에서 열기: {existing['url']}", flush=True)
         if not a.no_browser:
-            webbrowser.open(existing)
+            webbrowser.open(existing["url"])
         return
     port = free_port(a.port)
     Handler.token = secrets.token_urlsafe(24)

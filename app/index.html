@@ -372,6 +372,10 @@ em.o-win,em.o-adv,em.o-even,em.o-dis,em.o-lose{color:var(--oc)}
 @media (max-width:480px){.lkg{grid-template-columns:1fr}}
 .bk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bkin{cursor:pointer;display:inline-block}
+.bkauto{display:inline-flex;gap:6px;align-items:center}.bkauto[hidden]{display:none}.bkauto select{font-size:12px;padding:3px 6px;max-width:220px}
+.lkupd{border:1.5px solid var(--brass);background:var(--brass-soft);padding:10px 12px}
+.risk{border:1px solid var(--line);border-left:4px solid var(--brass);background:var(--paper);padding:10px 12px;font-size:13px;display:grid;gap:4px}
+.risk .rv{font-family:var(--f-mono);font-size:17px;font-weight:600}.risk small{color:var(--ink-soft);font-size:12px}
 .get{display:grid;gap:10px}
 .getbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .getbtn{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none}
@@ -430,7 +434,7 @@ em.o-win,em.o-adv,em.o-even,em.o-dis,em.o-lose{color:var(--oc)}
     <div class="stat"><div class="k">군주 칭호</div><div class="v sov"><span id="rSov">-</span><i id="rSovH"></i></div><div class="s" id="rSovS" style="color:var(--ink-soft)"></div></div>
   </div>
   <div class="examplebar" id="rExample" hidden>
-    <span><b>예시 데이터</b>입니다. 실제 계좌가 아니고 저장되지 않습니다. 종목을 추가하거나 잔고를 붙여넣으면 예시는 사라집니다.</span>
+    <span id="rExampleT"></span>
     <button type="button" id="rClearEx">예시 지우고 시작</button>
   </div>
   <nav class="guide" id="rGuide" aria-label="처음 시작하기" hidden>
@@ -475,7 +479,7 @@ em.o-win,em.o-adv,em.o-even,em.o-dis,em.o-lose{color:var(--oc)}
           <div class="lkg" data-b="demo"><p class="note">키 없이 가상 잔고로 체험합니다. 동기화할 때마다 시세가 조금씩 움직입니다.</p></div>
           </div>
           <div class="lkcol"><div class="lkrow">
-            <button type="button" class="btn2" id="lkSave">저장하고 연결 시험</button>
+            <button type="button" class="btn2" id="lkSave">저장하고 연결</button>
             <button type="button" class="btn2 ghost" id="lkSync">지금 동기화</button>
             <button type="button" class="btn2 ghost" id="lkForget">이 증권사 키 삭제</button>
             <button type="button" class="btn2 ghost" id="lkQuit" title="실행기(로컬 서버)를 끕니다">실행기 끄기</button>
@@ -484,9 +488,9 @@ em.o-win,em.o-adv,em.o-even,em.o-dis,em.o-lose{color:var(--oc)}
             <label class="lkc" title="한국 시간 평일 08:00~20:00(정규장·넥스트레이드)에만 자동 동기화. 공휴일은 따로 거르지 않습니다."><input type="checkbox" id="lkMkt" checked> 장 시간에만</label>
             <label class="lkf inl">자동<select id="lkAuto"><option value="0">끔</option><option value="60">1분마다</option><option value="300">5분마다</option><option value="900">15분마다</option></select></label>
           </div>
-          <p class="lkdown" id="lkDown" hidden role="alert"><b>실행기와 연결이 끊겼습니다.</b> 터미널(검은 창)을 닫으면 앱이 꺼집니다. Mac은 바탕화면의 「자금전선 실행」, Windows는 받은 exe를 다시 실행한 뒤 새로 열린 브라우저 탭을 쓰세요.</p>
+          <p class="lkdown" id="lkDown" hidden role="alert"><b>실행기와 연결이 끊겼습니다.</b> 터미널(검은 창)을 닫으면 앱이 꺼집니다. Mac은 바탕화면의 「자금전선 실행」, Windows는 받은 exe를 다시 켜면 이 화면이 저절로 다시 이어집니다.</p>
           <p class="toast" id="lkMsg" role="status"></p>
-          <p class="note" id="lkUpd" hidden></p>
+          <div class="note lkupd" id="lkUpd" hidden></div>
           <p class="note">키는 이 PC의 설정 파일(홈 폴더의 .jageum-jeonseon)에만 저장되고 증권사 서버 말고는 어디에도 보내지 않습니다. 이 앱은 잔고 조회만 하며 주문은 하지 않습니다.</p>
           </div>
         </div>
@@ -573,7 +577,7 @@ em.o-win,em.o-adv,em.o-even,em.o-dis,em.o-lose{color:var(--oc)}
         <div class="panel-b"><canvas id="rChart" aria-label="날짜별 총 전력"></canvas><div class="toast" id="rToast"></div></div>
       </section>
       <p class="note" id="rStoreNote"></p>
-      <div class="bk"><button type="button" class="reset" id="bkOut">출정 기록 내보내기</button><label class="reset bkin">출정 기록 불러오기<input type="file" id="bkIn" accept="application/json,.json" hidden></label><span class="toast" id="bkMsg" role="status"></span></div>
+      <div class="bk"><button type="button" class="reset" id="bkOut">출정 기록 내보내기</button><label class="reset bkin">출정 기록 불러오기<input type="file" id="bkIn" accept="application/json,.json" hidden></label><button type="button" class="reset" id="bkReset">일지·추이 비우기</button><span class="bkauto" id="bkAuto" hidden><label class="sr" for="bkDay">되돌릴 날짜</label><select id="bkDay"></select><button type="button" class="reset" id="bkBack">이 기록으로 되돌리기</button></span><button type="button" class="reset" id="bkUndo" hidden>방금 한 일 취소</button><span class="toast" id="bkMsg" role="status"></span></div>
     </div>
   </div>
 </div>
@@ -1842,6 +1846,12 @@ const EXAMPLE=()=>({example:true,cash:5200000,history:[{d:'2026-08-01',v:2310000
   {id:'e6',name:'현대차',code:'005380',qty:8,avg:245000,price:238000,unit:'arm',target:10,stop:null,goal:null},
  ]});
 
+/* 저장하는 기록의 모양은 여기 한 곳에서만 정한다 */
+const toR=d=>({cash:+d.cash||0,holdings:d.holdings||[],history:d.history||[],journal:d.journal||[],lastStates:d.lastStates||{},lastSov:d.lastSov||null,retired:d.retired||{},example:false});
+const dump=r=>({v:1,cash:r.cash,holdings:r.holdings,history:r.history,journal:r.journal||[],lastStates:r.lastStates||{},lastSov:r.lastSov||null,retired:r.retired||{},updatedAt:Date.now()});
+/* 예전 버전은 데모 잔고도 내 기록으로 저장했다. 데모 그대로인 기록은 내 기록으로 치지 않는다. */
+const isDemoRec=d=>{const E=EXAMPLE().holdings,H=(d&&d.holdings)||[];return H.length===E.length&&E.every(e=>H.some(h=>h.name===e.name&&h.qty===e.qty&&h.avg===e.avg))};
+let realR=null;   // 데모를 보는 동안 맡아 둔 내 실제 기록
 let R, db=null, uid=null, selId=null, parsed=[], writing=false, pending=false, saveT=null;
 
 function calc(){
@@ -2018,6 +2028,7 @@ function renderStats(c){
    $('rSovS').textContent=!R.holdings.length?'':nx?`${nx[1]}까지 ${((nx[0]-c.ret)*100).toFixed(1)}%p`:'천하 통일';}
   const p=$('rPill'); p.className='pill '+v.k; p.textContent=v.t;
   $('rExample').hidden=!R.example;
+  if(R.example){$('rExampleT').innerHTML=R.demo?`<b>데모 체험 중</b>입니다. 가상 잔고이며 저장되지 않습니다.${realR&&realR.holdings.length?' 내 실제 기록은 그대로 있습니다.':''}`:'<b>예시 데이터</b>입니다. 실제 계좌가 아니고 저장되지 않습니다. 종목을 추가하거나 잔고를 붙여넣으면 예시는 사라집니다.';$('rClearEx').textContent=R.demo?(realR&&realR.holdings.length?'데모 끝내고 내 기록으로':'데모 끝내기'):'예시 지우고 시작'}
 }
 function renderAlerts(c){
   const a=[];
@@ -2069,7 +2080,7 @@ function journalDiff(){
   R.journal=R.journal||[];R.lastStates=R.lastStates||{};const pend=[],cel=(t,u)=>pend.push([t,u]);
   const c=calc(),now=Date.now(),seen={},add=(text,k)=>R.journal.push({ts:now,text,k:k||''});
   for(const h of c.hs){const b=battle(h).t,pv=R.lastStates[h.id];seen[h.id]=1;
-    if(!pv){add(`${h.name} 출병 · ${fmtN(h.qty)}주 · ${JN[b]} (${pct(h.ret)})`,JK[b]);cel(`${h.general||h.name}, ${h.name} 전선으로 출병!`,true)}
+    if(!pv){add(`${h.name} 출병 · ${fmtN(h.qty)}주 · ${JN[b]} (${pct(h.ret)})`,JK[b]);cel(h.general?`${h.general}, ${h.name} 전선으로 출병!`:`${h.name} 전선 출병!`,true)}
     else if(pv.qty!=null&&pv.qty!==h.qty){const up=h.qty>pv.qty;add(`${h.name} ${up?'증원':'일부 철수'} ${fmtN(pv.qty)} → ${fmtN(h.qty)}주`,up?'up':'down');cel(up?`${h.name} 전선에 증원군 도착`:`${h.name} 전선 병력 일부 철수`,up)}
     else if(pv.t!==b){const up=['압승','목표 고지 점령','우세'].includes(b)&&!['압승','목표 고지 점령'].includes(pv.t);add(`${h.name} ${JN[pv.t]||pv.t} → ${JN[b]} (${pct(h.ret)})${JK[b]==='win'?' · 적성 함락!':JK[b]==='lose'?' · 아군 성 위급!':''}`,JK[b]||(up?'up':'down'))}
     const ps=R.lastStates[h.id]||{},of=OFFICE(h.ret)[0];
@@ -2148,7 +2159,7 @@ function renderDuel(c){
 let guideSeen=false;try{guideSeen=localStorage.getItem('wr-guide')==='done'}catch(e){}
 function renderGuide(){
   const g=$('rGuide');if(!g)return;g.hidden=guideSeen;if(guideSeen)return;
-  const done={paste:!R.example&&R.holdings.length>0,assign:R.holdings.length>0&&!R.example&&R.holdings.every(h=>h.general),map:!!renderGuide.mapSeen};
+  const real=!R.example||R.demo,done={paste:real&&R.holdings.length>0,assign:R.holdings.length>0&&real&&R.holdings.every(h=>h.general),map:!!renderGuide.mapSeen};
   g.querySelectorAll('[data-go]').forEach(b=>{if(done[b.dataset.go])b.classList.add('done');else b.classList.remove('done')});
   if(done.paste&&done.assign&&done.map){guideSeen=true;try{localStorage.setItem('wr-guide','done')}catch(e){}g.hidden=true;celebrate('출정 준비 완료!',true)}
 }
@@ -2158,12 +2169,13 @@ const SAGES={zhuge:['제갈량','亮','촉한 승상'],caocao:['조조','操','�
 function councilFor(h,c){
   const b=battle(h).t,d=deployJ(h,c.total),r=h.ret,q=h.qty,out=[],add=(k,sev,situ,quote,story,decision,action)=>out.push({k,sev,situ,quote,story,decision,action});
   const P=v=>won(Math.round(v/10)*10);
+  const part=f=>{const n=Number.isInteger(q)?Math.floor(q*f+1e-9):Math.round(q*f*100)/100;return n>0&&n<q?n:0},half=part(1/2),third=part(1/3)||half;   // 1주는 나눌 수 없고, 소수점 주식은 소수로 나눈다
   if(b==='손절선 돌파')add('zhuge',5,'손절선 돌파','군율을 세운 자가 먼저 군율을 어기면, 다음 싸움에서는 아무도 그 군율을 따르지 않소.','아끼던 마속이 가정에서 명을 어기고 패하자, 눈물을 흘리며 군율대로 처벌했다(읍참마속).','정한 손절선을 지킨다 — 퇴각',`손절가 ${won(h.stop)} 아래로 내려가 지금 ${won(h.price)}입니다. 정한 원칙대로 ${fmtN(q)}주 정리를 검토하세요. 다시 들어갈 근거가 있다면 새 손절선부터 정하세요.`);
-  else if(r<=-.15)add('jiaxu',4,'아군 성 위급','성과 함께 무너지는 것보다, 물러나 군을 보존해야 다음 싸움이 있소.','장수(張繡)에게 물러나는 조조를 쫓지 말라 했고, 쫓다가 패하자 이번에는 곧바로 다시 쫓으라 해서 이기게 했다. 물러설 때와 칠 때를 가렸다.','병력을 보존하고 다시 도모한다',`손실 ${fmtW(-h.pl)}. 처음 산 이유가 아직 유효한지 적어 보세요. 아니라면 일부(예: ${fmtN(Math.ceil(q/2))}주)를 줄여 병력을 보존하고, 유효하다면 손절가를 ${P(h.price*.9)} 근처로 정하세요.`);
+  else if(r<=-.15)add('jiaxu',4,'아군 성 위급','성과 함께 무너지는 것보다, 물러나 군을 보존해야 다음 싸움이 있소.','장수(張繡)에게 물러나는 조조를 쫓지 말라 했고, 쫓다가 패하자 이번에는 곧바로 다시 쫓으라 해서 이기게 했다. 물러설 때와 칠 때를 가렸다.','병력을 보존하고 다시 도모한다',`손실 ${fmtW(-h.pl)}. 처음 산 이유가 아직 유효한지 적어 보세요. 아니라면 ${half?`일부(예: ${fmtN(half)}주)를 줄여`:'정리해'} 병력을 보존하고, 유효하다면 손절가를 ${P(h.price*.9)} 근처로 정하세요.`);
   else if(r<=-.05)add('simayi',3,'열세','싸움을 거는 쪽이 급한 법이오. 성문을 닫고 기다리면 급한 쪽이 먼저 지치오.','오장원에서 제갈량이 여인의 옷까지 보내며 도발해도 진영을 나서지 않았고, 제갈량이 진중에서 세상을 떠나자 촉군이 물러났다.','서두르지 않는다 — 지구전',`추가 매수(물타기)는 근거를 다시 확인한 뒤에 하세요. ${h.stop==null?`먼저 손절가를 정해 두세요(예: ${P(h.price*.9)}).`:`손절선 ${won(h.stop)}까지 ${pct(h.stop/h.price-1)} 남았습니다.`}`);
   else if(r<.05)add('liubei',1,'대치','큰 일은 서두른다고 이뤄지지 않소. 세 번 찾아가서야 와룡을 얻었소.','제갈량을 얻으려 초가집을 세 번 찾아갔다(삼고초려).','결판이 날 때까지 기다린다',`${pct(r)}로 대치 중입니다. ${h.goal==null?`목표가를 정해 두면 점령했을 때 알려드립니다(예: ${P(h.avg*1.2)}).`:`목표가 ${won(h.goal)}까지 ${pct(h.goal/h.price-1)} 남았습니다.`}`);
   else if(b==='목표 고지 점령')add('zhouyu',4,'목표 점령','불은 바람이 바뀌기 전에 질러야 하오. 목표에 닿았다면 계획대로 거두시오.','적벽에서 동남풍이 부는 그때를 놓치지 않고 화공을 펼쳤다.','계획대로 거둔다',`목표가 ${won(h.goal)}에 닿았습니다(지금 ${won(h.price)}). 계획했던 만큼 차익을 실현하세요. 더 끌고 갈 거라면 새 목표가와 손절가를 정하세요.`);
-  else if(r>=.2)add('guanyu',4,'대승','칠군을 물에 잠기게 한 그날이 가장 위험한 날이었소.','번성에서 우금의 칠군을 수몰시켜 천하를 떨게 했지만, 그 사이 비워 둔 형주를 여몽에게 빼앗겼다.','이겼을 때 방심을 경계 — 일부 거둔다',`수익 ${fmtW(h.pl)}. 일부(예: ${fmtN(Math.max(1,Math.floor(q/3)))}주, 약 ${fmtW(Math.floor(q/3)*h.price)})를 거둬 군량(예수금)으로 돌리는 것을 검토하세요.`);
+  else if(r>=.2)add('guanyu',4,'대승','칠군을 물에 잠기게 한 그날이 가장 위험한 날이었소.','번성에서 우금의 칠군을 수몰시켜 천하를 떨게 했지만, 그 사이 비워 둔 형주를 여몽에게 빼앗겼다.','이겼을 때 방심을 경계 — 일부 거둔다',`수익 ${fmtW(h.pl)}. ${third?`일부(예: ${fmtN(third)}주, 약 ${fmtW(third*h.price)})를 거둬 군량(예수금)으로 돌리는 것을 검토하세요.`:`나눠 팔 수 없는 수량이니, 손절가를 평단 ${won(h.avg)} 위로 올려 번 것을 지키는 방법을 검토하세요.`}`);
   else add('caocao',2,'우세','적이 흔들릴 때 몰아치되, 돌아갈 길은 늘 남겨 두시오.','관도에서 원소의 군량고 오소를 직접 기습해 판을 뒤집었다. 결단은 빨랐고 본진 수비도 남겨 두었다.','기세를 타되 퇴로를 확보한다',`${h.goal==null?`목표가(예: ${P(h.avg*1.25)})를 정하고, `:''}손절가를 평단 ${won(h.avg)} 근처로 올려 번 것을 지키는 방법도 있습니다.`);
   if(d.t==='과잉 배치'||d.t==='집중 경보')add('xunyu',3,d.t,'근본을 굳게 지켜야 천하를 다툴 수 있소. 한 곳에 모든 것을 걸지 마시오.','조조가 다시 서주를 치려 하자, 고조의 관중·광무제의 하내처럼 근본인 연주부터 굳히라고 진언했다.','한 곳에 몰린 병력을 나눈다',d.amt!=null?`${d.d}. 목표 비중 ${h.target}%에 맞추는 양입니다.`:`이 전선에 전체의 ${h.w.toFixed(1)}%가 몰려 있습니다. 목표 비중을 정해 두면 줄일 양을 계산해 드립니다.`);
   if(d.t==='병력 부족')add('sunquan',2,'병력 부족','망설이는 자들의 말을 듣지 않겠소. 정한 계획이 있으면 결단하시오.','적벽 앞에서 항복하자는 신하들 앞에서 탁자 모서리를 베며 결전을 정했다.','계획한 만큼 증원한다',`${d.d}. 투자 근거를 다시 확인한 뒤 실행하세요.`);
@@ -2183,13 +2195,18 @@ function councilAll(c){
 }
 function topCounsel(h,c){const x=councilFor(h,c)[0];return x?`${SAGES[x.k][0]} — ${x.decision}. ${x.action}`:''}
 let cnUser=null;
+function riskBox(c){   // 정해 둔 손절가까지 모두 밀렸을 때 지금보다 얼마나 줄어드는지
+  const on=c.hs.filter(h=>h.stop!=null),off=c.hs.filter(h=>h.stop==null),loss=on.reduce((t,h)=>t+Math.max(0,h.price-h.stop)*h.qty,0),names=off.slice().sort((a,b)=>b.value-a.value);
+  const rest=off.length?`손절가가 없는 전선 ${off.length}곳(${fmtW(off.reduce((t,h)=>t+h.value,0))})은 ${on.length?'이 계산에 없습니다':'어디서 멈출지 정해지지 않았습니다'}: ${esc(names.slice(0,3).map(h=>h.name).join(', '))}${off.length>3?' 외':''}`:'모든 전선에 손절가가 있습니다.';
+  return `<div class="risk" id="cnRisk"><b>모든 전선이 손절선까지 밀린다면</b>${on.length?`<span class="rv down">−${fmtW(loss)} <small>총 병력의 ${(c.total?loss/c.total*100:0).toFixed(1)}%</small></span>`:'<span class="rv">계산할 손절가가 없습니다</span>'}<small>${rest}${off.length?'':' 실제 체결가는 손절가보다 나쁠 수 있습니다.'}</small>${off.length?`<span><button type="button" class="reset" data-stopgo="${names[0].id}">손절가 넣기</button></span>`:''}</div>`;
+}
 function renderCouncil(c){
   const sel=$('cnSel'),body=$('cnBody');if(!sel)return;
   if(!c.hs.length){sel.innerHTML='';body.innerHTML='<p class="empty">전선이 생기면 군사 회의가 열립니다.</p>';return}
   const want=selId&&c.hs.some(h=>h.id===selId)?selId:(cnUser&&(cnUser==='all'||c.hs.some(h=>h.id===cnUser))?cnUser:'all');
   sel.innerHTML='<option value="all">천하 전체</option>'+c.hs.slice().sort((a,b)=>a.ret-b.ret).map(h=>`<option value="${h.id}">${esc(h.name)} (${pct(h.ret)} · ${({'압승':'대승','교착':'대치','궤멸 위기':'위급','손절선 돌파':'퇴각 권고','목표 고지 점령':'목표 점령'})[battle(h).t]||battle(h).t})</option>`).join('');sel.value=want;
   const h=c.hs.find(x=>x.id===want),list=h?councilFor(h,c):councilAll(c);
-  body.innerHTML=list.map(x=>{const[n,hz,tt]=SAGES[x.k];return `<article class="cn"><div class="cnseal" aria-hidden="true">${hz}</div><div class="cnmain">
+  body.innerHTML=(h?'':riskBox(c))+list.map(x=>{const[n,hz,tt]=SAGES[x.k];return `<article class="cn"><div class="cnseal" aria-hidden="true">${hz}</div><div class="cnmain">
     <div class="cnhead"><b>${n}</b><small>${tt}</small><span class="cnsitu">${esc(x.situ)}</span></div>
     <blockquote>“${esc(x.quote)}”</blockquote><p class="cnstory">${esc(x.story)}</p>
     <p class="cndec"><span>결단</span>${esc(x.decision)}</p><p class="cnact"><span>실행</span>${esc(x.action)}</p></div></article>`}).join('');
@@ -2260,7 +2277,7 @@ function renderJournal(){
   const el=$('rJournal');if(!el)return;const JF={all:()=>true,rank:j=>/승진|강등/.test(j.text),siege:j=>/함락|위급|퇴각/.test(j.text),sov:j=>j.text.startsWith('군주 칭호'),front:j=>j.text.includes('→')&&!/승진|강등|군주 칭호/.test(j.text)};
   const J=(R.journal||[]).slice().reverse().filter(JF[jFilter]||JF.all);document.querySelectorAll('#rJF [data-jf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.jf===jFilter)));
   $('rJTag').textContent=J.length?`${J.length}건`:'';
-  if(R.example||!J.length){el.innerHTML=(!R.example&&(R.journal||[]).length)?'<li><span class="t">—</span><span>이 분류에 해당하는 기록이 없습니다.</span></li>':'<li><span class="t">—</span><span>잔고를 동기화하거나 값을 고치면 전선의 전세 변화(진격·후퇴·함락)가 여기 기록됩니다.</span></li>';return}
+  const ex=R.example&&!R.demo;if(ex||!J.length){el.innerHTML=(!ex&&(R.journal||[]).length)?'<li><span class="t">—</span><span>이 분류에 해당하는 기록이 없습니다.</span></li>':'<li><span class="t">—</span><span>잔고를 동기화하거나 값을 고치면 전선의 전세 변화(진격·후퇴·함락)가 여기 기록됩니다.</span></li>';return}
   const f=ts=>{const d=new Date(ts);return `${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
   el.innerHTML=J.slice(0,60).map(j=>`<li class="${j.k==='win'||j.k==='lose'?'event':''}"><span class="t">${f(j.ts)}</span><span class="${j.k==='win'||j.k==='up'?'up':j.k==='lose'||j.k==='down'?'down':''}">${esc(j.text)}</span></li>`).join('');
 }
@@ -2285,22 +2302,30 @@ function spark(h){
   return `<svg class="gspark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="${esc(h.name)} 전과 추이 ${pts.length}일"><line x1="0" x2="100" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>${pts.length>1?`<polyline points="${line}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`:''}<line x1="${X(pts.length-1)}" y1="${Y(last).toFixed(1)}" x2="${X(pts.length-1)}" y2="${Y(last).toFixed(1)}" stroke="${col}" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="gsl"><span>${pts.length>1?`전공 추이 · ${pts.length}일`:'추이는 다음 날부터 그려집니다'}</span><span>${pts[0].d.slice(5).replace('-','.')} ~ ${d.slice(5).replace('-','.')}</span></div>`;
 }
 function persist(){
-  if(R.example) return;
+  if(R.example){if(R.demo){snapshotToday();journalDiff()}return}   // 데모는 화면에서만 살아 움직이고 저장하지 않는다
   snapshotToday();journalDiff();
-  const data={v:1,cash:R.cash,holdings:R.holdings,history:R.history,journal:R.journal,lastStates:R.lastStates,lastSov:R.lastSov||null,updatedAt:Date.now()};
+  const data=dump(R);
   try{localStorage.setItem('wr-real',JSON.stringify(data))}catch(e){}
-  if(LK.token){clearTimeout(LK.st);LK.st=setTimeout(()=>lkApi('/api/state',{method:'POST',body:JSON.stringify({state:data})}).catch(()=>{}),800)}
+  if(LK.token){LK.dirty=data;clearTimeout(LK.st);LK.st=setTimeout(saveRemote,800)}
   if(!(db&&uid)) return;
   clearTimeout(saveT);
   saveT=setTimeout(async function go(){
     if(writing){pending=true;return}
     writing=true;
-    try{await db.doc(`data/users/${uid}/portfolio`).set(JSON.parse(JSON.stringify({v:1,cash:R.cash,holdings:R.holdings,history:R.history,journal:R.journal||[],lastStates:R.lastStates||{},lastSov:R.lastSov||null,updatedAt:Date.now()})))}
+    try{await db.doc(`data/users/${uid}/portfolio`).set(JSON.parse(JSON.stringify(dump(R))))}
     catch(e){$('rStoreNote').textContent='계정 저장소에 저장하지 못했습니다. 이 브라우저에는 저장되어 있습니다.'}
     writing=false; if(pending){pending=false;go()}
   },700);
 }
-function leaveExample(){ if(R.example){R={cash:0,holdings:[],history:[],example:false}; selId=null} }
+function leaveExample(){ if(R.example){R=realR||toR({}); realR=null; selId=null} }
+function enterDemo(){ if(R.demo)return; if(!R.example)realR=R; R={...toR({}),example:true,demo:true}; selId=null }
+/* 철군한 전선의 장수·깃발·병과·목표를 기억해 두었다가 같은 종목이 돌아오면 되살린다. 손절가·목표가·추이는 7일 안에 돌아왔을 때만. */
+const hKey=h=>h.code||h.name;
+function retire(h){const {id,name,code,qty,avg,price,...keep}=h,r=R.retired=R.retired||{};r[hKey(h)]={...keep,at:Date.now()};
+  const ks=Object.keys(r);if(ks.length>60)ks.sort((a,b)=>r[a].at-r[b].at).slice(0,ks.length-60).forEach(k=>delete r[k])}
+function enlist(p){const r=R.retired||{},k=r[p.code]?p.code:p.name,old=r[k],h={id:uid_(),name:p.name,code:p.code||'',qty:p.qty,avg:p.avg,price:p.price,unit:'arm',target:null,stop:null,goal:null};
+  if(old){const {at,stop,goal,rh,...keep}=old;Object.assign(h,keep);if(Date.now()-at<7*864e5)Object.assign(h,{stop:stop??null,goal:goal??null,...(rh?{rh}:{})});delete r[k]}
+  return h}
 
 /* ---- paste parsing ---- */
 let parsedCash=null;
@@ -2330,19 +2355,23 @@ function parsePaste(txt){
   }
   return out;
 }
-function applyParsed(replace){
-  leaveExample();
+function applyRows(rows,cash,replace){
   const same=(h,p)=>h.name===p.name||(p.code&&h.code===p.code);
-  if(replace) R.holdings=R.holdings.filter(h=>parsed.some(p=>same(h,p)));
-  if(parsedCash!=null&&parsedCash>=0) R.cash=parsedCash;
-  for(const p of parsed){
+  if(replace) R.holdings=R.holdings.filter(h=>rows.some(p=>same(h,p))||(retire(h),false));
+  if(cash!=null&&cash>=0) R.cash=cash;
+  for(const p of rows){
     const ex=R.holdings.find(h=>same(h,p));
     if(ex){ex.qty=p.qty;ex.avg=p.avg;ex.price=p.price;if(p.code)ex.code=p.code}
-    else R.holdings.push({id:uid_(),name:p.name,code:p.code,qty:p.qty,avg:p.avg,price:p.price,unit:'arm',target:null,stop:null,goal:null});
+    else R.holdings.push(enlist(p));
   }
-  toast(`${parsed.length}개 전선 반영 완료`);
-  parsed=[]; $('rPrev').hidden=true; $('rPrevActs').hidden=true; $('rPaste').value='';
+  if(selId&&!R.holdings.some(h=>h.id===selId))selId=null;
+  toast(`${rows.length}개 전선 반영 완료`);
   persist(); render(true);
+}
+function applyParsed(replace){
+  const rows=parsed,cash=parsedCash;leaveExample();
+  parsed=[];$('rPrev').hidden=true;$('rPrevActs').hidden=true;$('rPaste').value='';
+  applyRows(rows,cash,replace);
 }
 function toast(t){$('rToast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('rToast').textContent='',3000)}
 
@@ -2363,7 +2392,7 @@ function bind(){
       if(['qty','avg','price'].includes(f)){ if(v==null||v<0){el.value=fmtN(h[f]);return} h[f]=v }
       else h[f]=v==null||v<=0?null:v;
       el.value=fmtN(h[f]); }
-    if(R.example&&!persistWarned){persistWarned=true;toast('예시 데이터는 저장되지 않습니다')}
+    if(R.example&&!persistWarned){persistWarned=true;toast('예시·데모 데이터는 저장되지 않습니다')}
     persist(); render(false);
   });
   $('rGens').addEventListener('click',async e=>{const sv=e.target.closest('[data-gsave]');if(sv){e.stopPropagation();const h=R.holdings.find(x=>x.id===sv.dataset.gsave);if(!h||!dlNS)return;
@@ -2373,11 +2402,11 @@ function bind(){
   tbl.addEventListener('click',e=>{
     const b=e.target.closest('[data-del]'); if(b){
       if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='삭제 확인';setTimeout(()=>{b.classList.remove('armed');b.textContent='삭제'},3000);return}
-      R.holdings=R.holdings.filter(h=>h.id!==b.dataset.del); if(selId===b.dataset.del)selId=null; persist(); render(true); return}
+      R.holdings=R.holdings.filter(h=>h.id!==b.dataset.del||(retire(h),false)); if(selId===b.dataset.del)selId=null; persist(); render(true); return}
     const tr=e.target.closest('tr[data-row]'); if(tr&&!e.target.closest('input,select')){selId=tr.dataset.row;render(false)}
   });
   $('rCash').addEventListener('change',e=>{const v=num(e.target.value);R.cash=v!=null&&v>=0?v:R.cash;e.target.value=fmtN(R.cash);persist();render(false)});
-  $('rClearEx').onclick=()=>{leaveExample();render(true);$('aName').focus()};
+  $('rClearEx').onclick=()=>{const demo=R.demo;leaveExample();render(true);if(!demo)$('aName').focus()};
   $('rAdd').addEventListener('submit',e=>{
     e.preventDefault();
     const name=$('aName').value.trim(),qty=num($('aQty').value),avg=num($('aAvg').value);
@@ -2416,7 +2445,7 @@ function bind(){
     if(go==='close'){guideSeen=true;try{localStorage.setItem('wr-guide','done')}catch(err){}renderGuide();return}
     if(go==='paste'&&LK.token){openLinkPanel();return}
     if(go==='paste'){document.querySelector('section[aria-label="잔고 붙여넣기"]').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('rPaste').focus({preventScroll:true}),500)}
-    if(go==='assign'){if(R.example||!R.holdings.length){toast('먼저 잔고를 넣어 주세요');document.querySelector('section[aria-label="잔고 붙여넣기"]').scrollIntoView({behavior:'smooth',block:'center'});return}$('rAssign').click();document.querySelector('section[aria-label="장수 열전"]').scrollIntoView({behavior:'smooth',block:'start'})}
+    if(go==='assign'){if((R.example&&!R.demo)||!R.holdings.length){toast('먼저 잔고를 넣어 주세요');document.querySelector('section[aria-label="잔고 붙여넣기"]').scrollIntoView({behavior:'smooth',block:'center'});return}$('rAssign').click();document.querySelector('section[aria-label="장수 열전"]').scrollIntoView({behavior:'smooth',block:'start'})}
     if(go==='map'){renderGuide.mapSeen=true;document.querySelector('.mapwrap').scrollIntoView({behavior:'smooth',block:'start'});renderGuide()}});
   $('rbKeep').addEventListener('change',()=>render(false));
   $('rbCopy').onclick=()=>{const t=ordersText();if(!t){toast('내릴 군령이 없습니다');return}
@@ -2427,14 +2456,21 @@ function bind(){
     const used=R.holdings.reduce((t,h)=>t+(h.target||0),0),left=Math.max(0,100-used),each=Math.round(left/free.length*10)/10;free.forEach(h=>h.target=each||null);toast(`${free.length}개 전선에 목표 ${each}%씩 배분`);persist();render(true)};
   $('dA').addEventListener('change',()=>renderDuel(calc()));$('dB').addEventListener('change',()=>renderDuel(calc()));
   $('bkOut').onclick=async()=>{if(R.example){$('bkMsg').textContent='예시 데이터는 내보낼 기록이 없습니다';return}
-    const data={app:'jageum-jeonseon',v:1,exportedAt:new Date().toISOString(),cash:R.cash,holdings:R.holdings,history:R.history,journal:R.journal||[],lastStates:R.lastStates||{},lastSov:R.lastSov||null};
+    const data={app:'jageum-jeonseon',exportedAt:new Date().toISOString(),...dump(R)};
     const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
     try{if(!dlNS)throw{code:'unavailable'};await dlNS.save({filename:`출정기록_${today()}.json`,data:blob});$('bkMsg').textContent='출정 기록을 내보냈습니다'}catch(err){$('bkMsg').textContent=err&&err.code==='declined'?'취소했습니다':'이 화면에서는 파일로 내보낼 수 없습니다'}};
   $('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
     try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.holdings)||!d.holdings.every(h=>h&&typeof h.name==='string'&&isFinite(h.qty)&&isFinite(h.avg)&&isFinite(h.price)))throw new Error('형식');
       const B=$('bkMsg');if(!B.dataset.armed||B.dataset.armed!==f.name){B.dataset.armed=f.name;B.textContent=`「${f.name}」의 ${d.holdings.length}개 종목·일지 ${(d.journal||[]).length}건으로 지금 기록을 바꿉니다. 같은 파일을 한 번 더 고르면 적용합니다.`;return}
-      delete B.dataset.armed;R={cash:+d.cash||0,holdings:d.holdings.map(h=>({...h,id:h.id||uid_()})),history:d.history||[],journal:d.journal||[],lastStates:d.lastStates||{},lastSov:d.lastSov||null,example:false};
-      selId=null;persist();render(true);B.textContent='출정 기록을 불러왔습니다'}catch(err){$('bkMsg').textContent='불러오지 못했습니다. 이 앱에서 내보낸 JSON 파일인지 확인하세요.'}});
+      delete B.dataset.armed;swapRecord({...d,holdings:d.holdings.map(h=>({...h,id:h.id||uid_()}))});B.textContent='출정 기록을 불러왔습니다'}catch(err){$('bkMsg').textContent='불러오지 못했습니다. 이 앱에서 내보낸 JSON 파일인지 확인하세요.'}});
+  $('bkUndo').onclick=()=>{if(!undoR)return;R=undoR;undoR=null;realR=null;selId=null;$('bkUndo').hidden=true;persist();render(true);$('bkMsg').textContent='방금 한 일을 취소했습니다'};
+  const arm=(btn,ask,go)=>{const txt=btn.textContent;btn.onclick=()=>{if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent=ask;setTimeout(()=>{delete btn.dataset.armed;btn.textContent=txt},4000);return}delete btn.dataset.armed;btn.textContent=txt;go()}};
+  arm($('bkReset'),'일지·추이를 비울까요? 한 번 더 누르세요',()=>{if(R.example){$('bkMsg').textContent='예시·데모에는 비울 기록이 없습니다';return}
+    swapRecord({cash:R.cash,holdings:R.holdings.map(({rh,...h})=>h),retired:R.retired});$('bkMsg').textContent='일지와 추이를 비웠습니다. 종목과 장수·목표 설정은 그대로입니다'});
+  arm($('bkBack'),'정말 되돌릴까요? 한 번 더 누르세요',async()=>{const d=$('bkDay').value;if(!d)return;
+    try{const r=await lkApi('/api/backups/'+d);swapRecord(r.state);$('bkMsg').textContent=`${d} 기록으로 되돌렸습니다`}catch(e){$('bkMsg').textContent='되돌리지 못했습니다: '+e.message}});
+  $('cnBody').addEventListener('click',e=>{const b=e.target.closest('[data-stopgo]');if(!b)return;const i=document.querySelector(`tr[data-row="${b.dataset.stopgo}"] [data-f=stop]`);if(!i)return;
+    i.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});i.focus({preventScroll:true});toast('이 칸에 손절가를 넣으세요. 아래 줄도 같은 자리입니다')});
   $('cnSel').addEventListener('change',e=>{cnUser=e.target.value;if(selId&&cnUser!==selId){selId=null;render(false)}else renderCouncil(calc())});
   $('rReport').onclick=async()=>{if(!dlNS)return;try{const b=await reportImage();await dlNS.save({filename:`전황보고_${today()}.png`,data:b});toast('전황 보고서를 저장했습니다')}catch(err){toast(err&&err.code==='declined'?'저장을 취소했습니다':'이 화면에서는 저장할 수 없습니다')}};
   $('rRecord').onclick=()=>{if(R.example){toast('예시 데이터는 기록되지 않습니다');return}persist();render(false);toast(`${today()} 전황 기록 완료`)};
@@ -2444,21 +2480,60 @@ function bind(){
   new MutationObserver(rethemed).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
 let persistWarned=false;
-function loadLocal(){try{const v=localStorage.getItem('wr-real');if(!v)return null;const d=JSON.parse(v);return {cash:d.cash||0,holdings:d.holdings||[],history:d.history||[],journal:d.journal||[],lastStates:d.lastStates||{},lastSov:d.lastSov||null,example:false}}catch(e){return null}}
+let undoR=null;
+function swapRecord(d){undoR=R.example?(realR||null):R;realR=null;R=toR(JSON.parse(JSON.stringify(d)));selId=null;$('bkUndo').hidden=!undoR;persist();render(true)}
+function loadLocal(){try{const v=localStorage.getItem('wr-real');if(!v)return null;const d=JSON.parse(v);if(isDemoRec(d))return null;const r=toR(d);r.at=d.updatedAt||0;return r}catch(e){return null}}
 
 /* ---- 계좌 연결 (로컬 실행기와 함께 쓸 때만) ---- */
-const LK={token:null,timer:null,cfg:null};
-async function lkApi(path,opt={}){const r=await fetch(path,Object.assign({},opt,{headers:Object.assign({'X-Warroom-Token':LK.token,'Content-Type':'application/json'},opt.headers||{})}));const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+const LK={token:null,timer:null,cfg:null,ver:'',base:0,dirty:null,saving:false,miss:0};
+async function reToken(){   // 실행기를 다시 켜면 접속 토큰이 바뀐다. 같은 주소로 연 화면은 새 토큰을 받아 이어 쓴다
+  if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;
+  try{const r=await fetch('/api/bootstrap');if(!r.ok)return false;LK.token=(await r.json()).token;try{sessionStorage.setItem('wr-t',LK.token)}catch(e){}return !!LK.token}catch(e){return false}}
+async function lkApi(path,opt={},again){
+  let r;try{r=await fetch(path,Object.assign({},opt,{headers:Object.assign({'X-Warroom-Token':LK.token||'','Content-Type':'application/json'},opt.headers||{})}))}
+  catch(e){throw Object.assign(new Error('실행기에 닿지 않습니다. 실행기(검은 창)가 켜져 있는지 확인하세요.'),{offline:true})}
+  if(r.status===401&&!again&&await reToken())return lkApi(path,opt,true);
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status,body:j});return j}
+/* 기록 저장: 한 번에 하나씩 보내고, 다른 탭이 먼저 저장했으면 덮어쓰지 않고 그 기록을 받아 온다 */
+async function saveRemote(){
+  if(!LK.token||!LK.dirty||LK.saving)return;const data=LK.dirty;LK.saving=true;
+  try{await lkApi('/api/state',{method:'POST',body:JSON.stringify({state:data,base:LK.base})});LK.base=data.updatedAt;if(LK.dirty===data)LK.dirty=null}
+  catch(e){if(e.status===409&&e.body&&e.body.state){LK.dirty=null;adopt(e.body.state);toast('다른 탭에서 바뀐 기록을 불러왔습니다')}else{LK.saving=false;return}}
+  LK.saving=false;if(LK.dirty)saveRemote();
+}
+function adopt(sv){
+  LK.base=sv.updatedAt||0;if(isDemoRec(sv)||!Array.isArray(sv.holdings))return;
+  if(R.demo)realR=toR(sv);else{R=toR(sv);if(!R.holdings.some(h=>h.id===selId))selId=null}
+  try{localStorage.setItem('wr-real',JSON.stringify(sv))}catch(e){}render(true);
+}
+async function pullState(){if(LK.dirty)return saveRemote();try{const sv=(await lkApi('/api/state')).state;if(sv&&!LK.dirty&&(sv.updatedAt||0)>LK.base)adopt(sv)}catch(e){}}
+async function beat(){
+  if(!LK.token)return;let p;
+  try{p=await lkApi('/api/ping')}catch(e){if(++LK.miss===2){$('lkDown').hidden=false;$('lkState').textContent='실행기 꺼짐'}return}
+  const was=LK.miss;LK.miss=0;
+  if(LK.ver&&p.version&&p.version!==LK.ver){await saveRemote();location.reload();return}   // 실행기가 새 버전으로 바뀌었으면 화면도 새로 연다
+  if(was>=2){$('lkDown').hidden=true;$('lkState').textContent=`실행기 v${p.version} · 다시 연결됨`;lkMsg('실행기에 다시 연결됐습니다.')}
+  if(was)pullState();
+}
 const LKF={kiwoom:[['appkey','kw_appkey'],['secretkey','kw_secretkey'],['env','kw_env']],toss:[['client_id','ts_client_id'],['client_secret','ts_client_secret'],['account_seq','ts_account_seq']],kis:[['app_key','ks_app_key'],['app_secret','ks_app_secret'],['account','ks_account'],['mock','ks_mock']]};
 const LKN={kiwoom:'키움증권',toss:'토스증권',kis:'한국투자증권',demo:'데모',all:'여러 증권사'};
 function lkShow(){const b=$('lkBroker').value;document.querySelectorAll('#rLink .lkg').forEach(g=>g.hidden=g.dataset.b!==b)}
 function lkFill(cfg){LK.cfg=cfg;{const sq=((cfg.brokers||{}).toss||{}).account_seq,el=$('ts_account_seq');if(sq&&![...el.options].some(o=>o.value===String(sq)))el.add(new Option(`계좌 순번 ${sq} (저장됨)`,String(sq)))}$('lkBroker').value=cfg.broker||'demo';for(const b in LKF){const c=(cfg.brokers||{})[b]||{};for(const[k,id]of LKF[b]){const el=$(id);if(el.type==='checkbox')el.checked=!!c[k];else if(el.type==='password')el.placeholder=c._secretSet?'저장됨 · 비워 두면 기존 값 유지':'';else if(c[k]!=null)el.value=c[k]}}lkShow()}
 function lkMsg(t,bad){const m=$('lkMsg');m.textContent=t;m.style.color=bad?'var(--down)':''}
-async function lkSync(quiet){
+async function lkSync(quiet,lead){
   if(!LK.token)return;if(!quiet)lkMsg('잔고를 불러오는 중…');
-  try{const j=await lkApi('/api/balance');parsed=(j.holdings||[]).map(h=>({name:h.name,code:h.code||'',qty:+h.qty,avg:+h.avg,price:+h.price||+h.avg})).filter(h=>h.name&&h.qty>0);parsedCash=j.cash;
-    applyParsed(true);const d=new Date();$('lkState').textContent=`${j.source} · ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 동기화`;lkMsg(`${j.holdings.length}개 종목과 예수금을 반영했습니다.${(j.errors||[]).length?' 일부 실패: '+j.errors.join(' / '):''}`,(j.errors||[]).length>0)}
-  catch(e){lkMsg('동기화 실패: '+e.message,true);$('lkState').textContent='동기화 실패'}
+  try{const j=await lkApi('/api/balance'),demo=j.broker==='demo',errs=j.errors||[];
+    if(demo&&quiet&&!R.demo)return;   // 자동 동기화가 내 기록 화면을 데모로 바꾸지 않게
+    const rows=(j.holdings||[]).map(h=>({name:h.name,code:h.code||'',qty:+h.qty,avg:+h.avg,price:+h.price||+h.avg})).filter(h=>h.name&&h.qty>0);
+    const mine=R.demo?realR:R.example?null:R,had=mine?mine.holdings.length:0;
+    const stamp=t=>{const d=new Date();$('lkState').textContent=`${j.source} · ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} ${t}`};
+    if(!demo&&!rows.length&&had&&(quiet||!(Date.now()-(LK.emptyAt||0)<6e4))){
+      if(!quiet)LK.emptyAt=Date.now();stamp('보유 종목 0개');
+      lkMsg(`${j.source}에서 보유 종목이 0개라고 알려 왔습니다. 기존 전선 ${had}개는 지우지 않고 그대로 두었습니다. 정말 모두 매도했다면 「지금 동기화」를 ${quiet?'두 번':'한 번 더'} 누르세요.`,true);return}
+    LK.emptyAt=0;if(demo)enterDemo();else leaveExample();
+    applyRows(rows,j.cash,!j.incomplete);stamp('동기화');
+    lkMsg(`${lead||''}${demo?`데모 잔고 ${rows.length}개 종목을 띄웠습니다. 체험용이라 저장되지 않습니다.`:rows.length?`${rows.length}개 종목과 예수금을 반영했습니다.`:'보유 종목은 없고 예수금만 반영했습니다.'}${errs.length?' 일부 실패: '+errs.join(' / '):''}`,errs.length>0)}
+  catch(e){lkMsg((lead?'키는 저장했지만 연결하지 못했습니다: ':'동기화 실패: ')+e.message,true);$('lkState').textContent='동기화 실패'}
 }
 function marketOpen(){const k=new Date(Date.now()+9*3600e3),d=k.getUTCDay(),m=k.getUTCHours()*60+k.getUTCMinutes();return d>0&&d<6&&m>=480&&m<1200}
 function lkAuto(){clearInterval(LK.timer);const s=+$('lkAuto').value;try{localStorage.setItem('wr-auto',String(s));localStorage.setItem('wr-mkt',$('lkMkt').checked?'1':'0')}catch(e){}if(s>0)LK.timer=setInterval(()=>{if($('lkMkt').checked&&!marketOpen())return;lkSync(true)},s*1000)}
@@ -2466,35 +2541,50 @@ const INSTALL_CMD='curl -fsSL https://raw.githubusercontent.com/dlxkrtjs-ship-it
 const DLBASE='https://github.com/dlxkrtjs-ship-it/jageum-jeonseon/releases/latest/download/';
 function openLinkPanel(){const t=!$('rLink').hidden?$('rLink'):$('rGet');if(location.hash==='#training')location.hash='#real';if(t.id==='rLink')setFold(false);t.scrollIntoView({behavior:'smooth',block:'start'})}
 function setFold(f){const b=$('lkFold');if(!b)return;$('rLink').classList.toggle('folded',f);b.textContent=f?'펼치기':'접기';b.setAttribute('aria-expanded',String(!f));try{localStorage.setItem('wr-fold',f?'1':'0')}catch(e){}}
-function showGet(){
+function osKind(){
   const ua=navigator.userAgent||'',pf=((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'').toLowerCase();
-  const os=/win/.test(pf)||/Windows/.test(ua)?'win':/mac/.test(pf)||/Mac OS X/.test(ua)?(/iPhone|iPad/.test(ua)?'mobile':'mac'):/Android|iPhone|iPad/.test(ua)?'mobile':/linux/.test(pf)?'linux':'other';
+  return /win/.test(pf)||/Windows/.test(ua)?'win':/mac/.test(pf)||/Mac OS X/.test(ua)?(/iPhone|iPad/.test(ua)?'mobile':'mac'):/Android|iPhone|iPad/.test(ua)?'mobile':/linux/.test(pf)?'linux':'other';
+}
+const cmdBox=id=>`<pre class="getcmd" id="${id}">${INSTALL_CMD}</pre><button type="button" class="reset" id="${id}Copy">명령 복사</button>`;
+function bindCopy(id){const cp=$(id+'Copy');if(!cp)return;cp.onclick=()=>{const done=()=>cp.textContent='복사했습니다',fb=()=>{const r=document.createRange();r.selectNodeContents($(id));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);cp.textContent='선택했습니다 — ⌘C로 복사'};try{navigator.clipboard.writeText(INSTALL_CMD).then(done,fb)}catch(e){fb()}}}
+function showUpdate(u){
+  if(!u||!u.newer)return;const el=$('lkUpd'),os=osKind(),keep='API 키와 출정 기록은 그대로 남습니다.';el.hidden=false;
+  el.innerHTML=`<b>새 버전 ${esc(u.latest)}</b>이 나왔습니다 (지금 ${esc(u.current)}). `+(os==='mac'?`터미널을 새로 열어 아래 한 줄을 붙여넣고 엔터를 누르면 새 버전으로 바뀝니다. ${keep}${cmdBox('updCmd')}`
+    :os==='win'?`<a href="${DLBASE}JageumJeonseon-Windows.exe" rel="noopener">새 버전 받기</a> — 받은 파일을 실행하면 새 버전으로 바뀝니다. ${keep}`:`<a href="${esc(u.url)}" target="_blank" rel="noopener">내려받기</a> · ${keep}`);bindCopy('updCmd');
+}
+function showGet(){
+  const os=osKind();
   const B=[['win','Windows용 받기','JageumJeonseon-Windows.exe','더블클릭 → 경고창이 뜨면 「추가 정보」 → 「실행」'],['mac','Mac (M 칩) zip','JageumJeonseon-Mac-AppleSilicon.zip','경고가 뜨면 아래 한 줄 설치 권장'],['mac2','Mac (인텔) zip','JageumJeonseon-Mac-Intel.zip','경고가 뜨면 아래 한 줄 설치 권장'],['linux','Linux용 받기','JageumJeonseon-Linux','chmod +x 후 실행']];
   const first=os==='mac'?['mac','mac2']:[os];B.sort((a,b)=>(first.includes(b[0])?1:0)-(first.includes(a[0])?1:0));
   $('getBtns').innerHTML=B.map(([k,label,file,how])=>`<a class="getbtn${first.includes(k)?' main':''}" href="${DLBASE}${file}" rel="noopener" target="_blank"><b>${label}</b><small>${how}</small></a>`).join('');
-  $('getHint').innerHTML=os==='mobile'?'휴대폰에서는 실행 파일을 쓸 수 없습니다. PC에서 이 페이지를 열어 받으세요.':os==='mac'?`<b>Mac은 한 줄 설치를 권장합니다.</b> 터미널(Spotlight에서 "터미널")에 붙여넣고 엔터 — 칩을 알아서 고르고, 「악성 코드 확인 불가」 경고 없이 설치·실행됩니다. 다음부터는 바탕화면 「자금전선 실행」 더블클릭.<pre class="getcmd" id="getCmd">${INSTALL_CMD}</pre><button type="button" class="reset" id="getCopy">명령 복사</button>`:os==='win'?'이 PC는 Windows로 보여 Windows용을 맨 앞에 두었습니다.':'';
-  $('rGet').hidden=false;
-  const cp=$('getCopy');if(cp)cp.onclick=()=>{const done=()=>cp.textContent='복사했습니다',fb=()=>{const r=document.createRange();r.selectNodeContents($('getCmd'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);cp.textContent='선택했습니다 — ⌘C로 복사'};try{navigator.clipboard.writeText(INSTALL_CMD).then(done,fb)}catch(e){fb()}};
+  $('getHint').innerHTML=os==='mobile'?'휴대폰에서는 실행 파일을 쓸 수 없습니다. PC에서 이 페이지를 열어 받으세요.':os==='mac'?`<b>Mac은 한 줄 설치를 권장합니다.</b> 터미널(Spotlight에서 "터미널")에 붙여넣고 엔터 — 칩을 알아서 고르고, 「악성 코드 확인 불가」 경고 없이 설치·실행됩니다. 다음부터는 바탕화면 「자금전선 실행」 더블클릭.${cmdBox('getCmd')}`:os==='win'?'이 PC는 Windows로 보여 Windows용을 맨 앞에 두었습니다.':'';
+  $('rGet').hidden=false;bindCopy('getCmd');
 }
 async function initLink(){
   if(location.protocol==='file:'){showGet();return}
   const q=new URLSearchParams(location.search);let t=q.get('t');
   if(t){try{sessionStorage.setItem('wr-t',t)}catch(e){}history.replaceState(null,'',location.pathname+location.hash)}else{try{t=sessionStorage.getItem('wr-t')}catch(e){}}
-  if(!t&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){try{const r=await fetch('/api/bootstrap');if(r.ok){t=(await r.json()).token;try{sessionStorage.setItem('wr-t',t)}catch(e){}}}catch(e){}}
+  if(!t&&await reToken())t=LK.token;
   if(!t){showGet();return}LK.token=t;let st;try{st=await lkApi('/api/status')}catch(e){showGet();return}
   $('rLink').hidden=false;lkFill(st.config);
-  let miss=0;LK.hb=setInterval(async()=>{if(!LK.token)return;try{await lkApi('/api/ping');if(miss>=2){$('lkDown').hidden=true;lkMsg('실행기에 다시 연결됐습니다.')}miss=0}catch(e){if(++miss===2){$('lkDown').hidden=false;$('lkState').textContent='실행기 꺼짐'}}},5000);$('lkState').textContent=`실행기 v${st.version} · 동기화 전`;
-  try{const sv=(await lkApi('/api/state')).state;if(sv&&Array.isArray(sv.holdings)){R={cash:sv.cash||0,holdings:sv.holdings,history:sv.history||[],journal:sv.journal||[],lastStates:sv.lastStates||{},lastSov:sv.lastSov||null,example:false};selId=null;render(true)}}catch(e){}
+  LK.ver=st.version;LK.hb=setInterval(beat,5000);$('lkState').textContent=`실행기 v${st.version} · 동기화 전`;
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat().then(pullState)});
+  try{const sv=(await lkApi('/api/state')).state,at=R.example?0:R.at||0;
+    if(sv&&at>(sv.updatedAt||0)){LK.base=sv.updatedAt||0;LK.dirty={...dump(R),updatedAt:at};saveRemote()}   // 끄기 직전에 저장하지 못한 변경
+    else if(sv)adopt(sv);else if(at)persist()}catch(e){}
+  lkApi('/api/backups').then(r=>{const L=r.backups||[];$('bkAuto').hidden=!L.length;$('bkDay').innerHTML=L.map(b=>`<option value="${esc(b.day)}">${esc(b.day)} 자동 백업 · ${b.holdings}종목 · 일지 ${b.journal}건</option>`).join('')}).catch(()=>{});
   $('rStoreNote').innerHTML='출정 기록은 <b>이 PC의 실행기 폴더(홈 폴더의 .jageum-jeonseon)</b>에 저장됩니다. 증권사 비밀번호는 이 앱에 넣지 마세요.';
   $('lkBroker').addEventListener('change',lkShow);
   $('lkSave').onclick=async()=>{const b=$('lkBroker').value,body={broker:b,brokers:{}};
     if(LKF[b]){body.brokers[b]={};for(const[k,id]of LKF[b]){const el=$(id);body.brokers[b][k]=el.type==='checkbox'?el.checked:el.value}}
-    lkMsg('저장하고 증권사에 연결해 보는 중…');try{const r=await lkApi('/api/config',{method:'POST',body:JSON.stringify(body)});lkFill(r.config);document.querySelectorAll('#rLink input[type=password]').forEach(i=>i.value='');
-      const tst=await lkApi('/api/test',{method:'POST',body:JSON.stringify({broker:b})});lkMsg(`${LKN[b]} 연결 성공 · ${tst.count}개 종목 확인.${(tst.errors||[]).length?' 일부 실패: '+tst.errors.join(' / '):''} 「지금 동기화」로 반영하세요.`,(tst.errors||[]).length>0)}catch(e){lkMsg('연결 실패: '+e.message,true)}};
-  $('lkSync').onclick=()=>lkSync(false);
+    lkMsg('저장하고 증권사에 연결하는 중…');try{const r=await lkApi('/api/config',{method:'POST',body:JSON.stringify(body)});lkFill(r.config);document.querySelectorAll('#rLink input[type=password]').forEach(i=>i.value='');
+      await lkSync(false,b==='demo'?'':`${LKN[b]} 연결 성공 · `)}catch(e){lkMsg('저장 실패: '+e.message,true)}};
+  $('lkSync').onclick=()=>{   // 고르거나 적어 놓고 저장하지 않은 게 있으면 저장부터 한다 (안 그러면 전에 저장한 증권사나 데모가 뜬다)
+    const b=$('lkBroker').value,sv=(LK.cfg&&LK.cfg.brokers||{})[b]||{},edited=(LKF[b]||[]).some(([k,id])=>{const el=$(id);return el.type==='password'?!!el.value:el.type==='checkbox'?el.checked!==!!sv[k]:el.value.trim()!==String(sv[k]??(k==='env'?'real':''))});
+    if(b!==(LK.cfg&&LK.cfg.broker)||edited)$('lkSave').click();else lkSync(false)};
   $('tsLoad').onclick=async()=>{const el=$('ts_account_seq'),cur=el.value;lkMsg('토스증권 계좌 목록을 불러오는 중… (키를 먼저 저장해야 합니다)');
     try{const r=await lkApi('/api/accounts');el.innerHTML='<option value="">첫 번째 계좌 (자동)</option>'+r.accounts.map(a=>`<option value="${esc(String(a.seq))}">${esc(a.type)} 계좌 ····${esc(a.tail)}</option>`).join('');el.value=r.accounts.some(a=>String(a.seq)===cur)?cur:'';
-      lkMsg(`계좌 ${r.accounts.length}개를 찾았습니다. 고른 뒤 「저장하고 연결 시험」을 누르세요.`)}catch(e){lkMsg('계좌 목록을 불러오지 못했습니다: '+e.message,true)}};
+      lkMsg(`계좌 ${r.accounts.length}개를 찾았습니다. 고른 뒤 「저장하고 연결」을 누르세요.`)}catch(e){lkMsg('계좌 목록을 불러오지 못했습니다: '+e.message,true)}};
   $('lkFold').onclick=()=>setFold(!$('rLink').classList.contains('folded'));
   {let f=null;try{f=localStorage.getItem('wr-fold')}catch(e){}const conn=st.config.broker&&st.config.broker!=='demo';setFold(f==null?false:(f==='1'&&conn))}
   $('lkQuit').onclick=async e=>{const btn=e.currentTarget;if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent='정말 끌까요? 한 번 더 누르세요';setTimeout(()=>{delete btn.dataset.armed;btn.textContent='실행기 끄기'},4000);return}
@@ -2505,14 +2595,14 @@ async function initLink(){
     if(!btn.dataset.armed){btn.dataset.armed='1';btn.textContent=`${LKN[b]} 키를 정말 삭제할까요? 한 번 더 누르세요`;setTimeout(()=>{delete btn.dataset.armed;btn.textContent='이 증권사 키 삭제'},4000);return}
     delete btn.dataset.armed;btn.textContent='이 증권사 키 삭제';
     try{const r=await lkApi('/api/config',{method:'POST',body:JSON.stringify({forget:b})});for(const[,id]of LKF[b]){const el=$(id);if(el.type==='checkbox')el.checked=false;else el.value=''}lkFill(r.config);lkMsg(`${LKN[b]} 키와 토큰을 이 PC에서 삭제했습니다.`)}catch(err){lkMsg('삭제 실패: '+err.message,true)}};
-  lkApi('/api/update').then(u=>{if(u&&u.newer){const el=$('lkUpd');el.hidden=false;el.innerHTML=`새 버전 <b>${esc(u.latest)}</b>이 나왔습니다 (지금 ${esc(u.current)}). <a href="${esc(u.url)}" target="_blank" rel="noopener">내려받기</a>`}}).catch(()=>{});
+  lkApi('/api/update').then(showUpdate).catch(()=>{});
   try{$('lkNotify').checked=localStorage.getItem('wr-notify')==='1'&&window.Notification&&Notification.permission==='granted'}catch(e){}
   $('lkNotify').addEventListener('change',async e=>{const el=e.target;if(el.checked){if(!window.Notification){lkMsg('이 브라우저는 알림을 지원하지 않습니다.',true);el.checked=false;return}
       const p=Notification.permission==='granted'?'granted':await Notification.requestPermission();if(p!=='granted'){el.checked=false;lkMsg('브라우저 알림이 허용되지 않았습니다. 주소창의 사이트 설정에서 알림을 허용하세요.',true);return}lkMsg('자동 동기화 중 적성 함락이나 아군 성 위급이 생기면 알려드립니다(이 탭이 뒤에 있을 때).')}
     try{localStorage.setItem('wr-notify',el.checked?'1':'0')}catch(err){}});
   try{$('lkAuto').value=localStorage.getItem('wr-auto')||'0';$('lkMkt').checked=localStorage.getItem('wr-mkt')!=='0'}catch(e){}$('lkAuto').addEventListener('change',lkAuto);$('lkMkt').addEventListener('change',lkAuto);lkAuto();
   const cb=st.config.broker||'demo',ready=cb==='demo'||(cb==='all'?Object.values(st.config.brokers||{}).some(x=>x._ready):((st.config.brokers||{})[cb]||{})._ready);
-  if(ready&&cb!=='demo')lkSync(true);else lkMsg(cb==='demo'?'증권사를 고르고 키를 넣은 뒤 「저장하고 연결 시험」을 누르세요. 데모로 먼저 체험하려면 「지금 동기화」를 누르세요.':'');
+  if(ready&&cb!=='demo')lkSync(true);else lkMsg(cb==='demo'?'증권사를 고르고 키를 넣은 뒤 「저장하고 연결」을 누르세요. 데모로 먼저 체험하려면 「지금 동기화」를 누르세요.':'');
 }
 R=loadLocal()||EXAMPLE();
 bind(); storeNote(); render(true); initLink(); $('hqLink').onclick=openLinkPanel;
@@ -2524,7 +2614,7 @@ bind(); storeNote(); render(true); initLink(); $('hqLink').onclick=openLinkPanel
     const id=await u.id(); if(!id) return;
     db=d; uid=id; storeNote();
     const snap=await db.doc(`data/users/${uid}/portfolio`).get();
-    if(snap.exists){const v=JSON.parse(JSON.stringify(snap.data()));R={cash:v.cash||0,holdings:v.holdings||[],history:v.history||[],journal:v.journal||[],lastStates:v.lastStates||{},lastSov:v.lastSov||null,example:false};selId=null;render(true)}
+    if(snap.exists){R=toR(JSON.parse(JSON.stringify(snap.data())));selId=null;render(true)}
     else if(!R.example) persist();
   }catch(e){storeNote()}
 })();

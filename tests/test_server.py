@@ -42,6 +42,29 @@ call("/api/config", "POST", {"forget": "kiwoom"})
 assert "kiwoom" not in json.load(open(cfg_path)), "키 삭제"
 assert call("/api/state", "POST", {"state": {"cash": 1, "holdings": [{"name": "A"}]}})[0] == 200
 assert json.loads(call("/api/state")[1])["state"]["cash"] == 1, "출정 기록 저장/불러오기"
+# 다른 탭이 먼저 저장했으면 덮어쓰지 않는다
+hs = [{"name": "A"}]
+assert call("/api/state", "POST", {"state": {"holdings": hs, "updatedAt": 200}, "base": 0})[0] == 200
+code, body, _ = call("/api/state", "POST", {"state": {"holdings": [], "updatedAt": 210}, "base": 100})
+assert code == 409 and json.loads(body)["state"]["updatedAt"] == 200, "오래된 화면의 저장 거부"
+assert call("/api/state", "POST", {"state": {"holdings": hs, "updatedAt": 220}, "base": 200})[0] == 200
+# 하루 한 번 자동 백업, 14일치만 보관, 날짜 아닌 경로는 거부
+days = json.loads(call("/api/backups")[1])["backups"]
+assert len(days) == 1 and days[0]["holdings"] == 1, days
+assert json.loads(call("/api/backups/" + days[0]["day"])[1])["state"]["cash"] == 1, "첫 저장 직전 기록이 백업됨"
+for i in range(1, 21): warroom._write_private(warroom._backup_path(f"2020-01-{i:02d}"), {"holdings": hs})
+os.remove(warroom._backup_path(days[0]["day"]))
+assert call("/api/state", "POST", {"state": {"holdings": hs, "updatedAt": 230}, "base": 220})[0] == 200
+kept = [b["day"] for b in json.loads(call("/api/backups")[1])["backups"]]
+assert len(kept) == 14 and kept[0] == days[0]["day"] and kept[-1] == "2020-01-08", kept
+for bad in ("/api/backups/../config", "/api/backups/%2e%2e%2fconfig", "/api/backups/2020-01-99x"):
+    assert call(bad)[0] == 404, bad
+assert call("/api/backups", token=None)[0] == 401
+if os.name == "posix": assert oct(os.stat(warroom._backup_path(kept[0])).st_mode & 0o777) == "0o600"
+# 여러 요청이 한꺼번에 저장해도 파일이 깨지지 않는다
+ts = [threading.Thread(target=call, args=("/api/state", "POST", {"state": {"holdings": hs * 200, "updatedAt": 300 + i}})) for i in range(12)]
+[t.start() for t in ts]; [t.join() for t in ts]
+assert len(json.loads(call("/api/state")[1])["state"]["holdings"]) == 200
 call("/api/config", "POST", {"broker": "demo"})
 code, body, _ = call("/api/balance")
 assert code == 200 and len(json.loads(body)["holdings"]) == 6, "데모 잔고"
