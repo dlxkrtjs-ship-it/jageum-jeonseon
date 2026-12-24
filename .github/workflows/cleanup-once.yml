@@ -1,0 +1,68 @@
+name: 일회용 정리 (끝나면 이 파일은 삭제)
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/cleanup-once.yml"]
+
+permissions: {}
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, fetch-tags: true }
+      - name: 버전 태그를 내용이 같은 새 커밋으로 옮기기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: |
+            v0.1.0 7b20f6227cba266db571f346fd27339ba0303457
+            v0.1.1 5859e96d58dc602bbdf7a916d81198349d4cbe1d
+            v0.2.1 3975337423a1da5b9d1c9cee9605b490d2403cf6
+            v0.3.0 a0aa06f14dd430c82a3a94363f5dc3ed7eee90ce
+            v0.3.1 99b73082f5ac298a13b9e4f898da49964e81f193
+            v0.4.0 c86cc47d718c84a8765089be5cbe3e94fc680c91
+            v0.5.0 d90c4a587dcdfbbf0f5fe43f4711a3b390c858d1
+            v0.5.1 964436a9ab07fea3191e59f58e655caf2d06aa22
+            v0.5.2 1f6753ae8454d241ffe8aba208b25f40af9fda0b
+            v0.5.3 cf53813b9d394735a4fa270a18d1a8f3e2471e37
+            v0.5.4 9e1f3673c20706aef79f54c52a27df51fd0d0960
+            v0.6.0 245aa6d5918fdbc3cf77d7bba4eaad7a54fa0e43
+            v0.6.1 48cdb18cb8f4e59d6419cdf64c0113a4c976c9ae
+            v0.7.0 ab36eae1ccc5536f4e94c347ff3f405fbcb3783d
+        run: |
+          set -euo pipefail
+          # 먼저 전부 검사: 새 커밋이 main에 있고, 지금 태그와 파일 내용이 완전히 같아야 한다
+          while read -r t n; do
+            [ -n "$t" ] || continue
+            git merge-base --is-ancestor "$n" HEAD || { echo "$t: 새 커밋이 main에 없음"; exit 1; }
+            [ "$(git rev-parse "refs/tags/$t^{tree}")" = "$(git rev-parse "$n^{tree}")" ] || { echo "$t: 내용이 다름"; exit 1; }
+          done <<< "$TAGS"
+          echo "검사 통과"
+          while read -r t n; do
+            [ -n "$t" ] || continue
+            if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$t" -f sha="$n" -F force=true --silent; then echo "$t 옮김"; else echo "$t 실패"; exit 1; fi
+          done <<< "$TAGS"
+
+  runs:
+    needs: tags
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    steps:
+      - name: 정해 둔 옛 실행 기록 27개 삭제
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDS: >-
+            43131727075 43131726960 42023228445 42023228440 42008351856 42008351844
+            41986184124 41985849488 41985849247 41978051633 41978051542 41975622740
+            41975622675 41970633951 41970633899 41959622327 41959622257 41946844018
+            41946843823 41936548623 41936546264 41911704493 41911704447 41906949274
+            41906949231 41839348968 41838949007
+        run: |
+          ok=0; bad=0
+          for id in $IDS; do
+            if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" --silent; then ok=$((ok+1)); else bad=$((bad+1)); echo "실패 $id"; fi
+          done
+          echo "삭제 $ok, 실패 $bad"; [ "$bad" = 0 ]
